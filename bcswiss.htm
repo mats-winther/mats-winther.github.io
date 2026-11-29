@@ -160,18 +160,18 @@
     <div style="margin-top: 16px;">
       <label class="checkbox-group" style="cursor: pointer; user-select: none;">
         <input type="checkbox" id="randomize-rating-groups" style="width: auto; margin: 0; cursor: pointer;">
-        <span>Randomize players within top and bottom rating halves separately</span>
+         <span>Randomize players within rating groups separately</span>
       </label>
     </div>
 
     <div class="rules-box">
       <h3>Pairing System: Block-Colour Swiss</h3>
       <ul>
-        <li><strong>Round 1:</strong> The top half of the seed list is paired against the bottom half in seeding order. Colours alternate down the seed list (Seed #1 White, Seed #2 Black, Seed #3 White… in the top half, and opposite in the bottom half). With an odd number of players, the lowest-seeded player receives a bye.</li>
+        <li><strong>Round 1:</strong> With fewer than 16 players, the top half of the seed list is paired against the bottom half in seeding order (Seed #1 White, Seed #2 Black… in the top half, and opposite in the bottom half). With 16 or more players, the field is partitioned by rating into three groups—A (top), B, and C (bottom)—where A and B have equal even sizes and C is largest or equally large; Group A meets Group B while Group C is paired separately, with alternating colours down Group A and opposite in the rest. With an odd number of players, the lowest-seeded player receives a bye.</li>
         <li><strong>Round 2+:</strong> Players are ordered by descending score, the selected tie-break (WNT or Buchholz/S-B), and initial seeding. Pairings are solved top-down with a general-graph matching check (Edmonds Blossom) so valid pairings are found reliably without deadlocks.</li>
         <li><strong>Colour Blocks &amp; Balance:</strong> Colours are assigned in consecutive blocks of preferably <strong>2 rounds</strong>, secondly <strong>3 rounds</strong>, falling back to <strong>1-round</strong> blocks only when necessary. Using look-ahead over the remaining rounds, the engine maintains overall colour balance so the final difference between White and Black games does not exceed 1 whenever possible, while keeping score-group integrity as the top soft priority.</li>
         <li><strong>Hard Rules:</strong> Repeated opponents and double byes are strictly forbidden. Byes and forfeits add no played colour and do not break an active colour block.</li>
-        <li><strong>Randomization:</strong> If selected, players are shuffled separately inside the top and bottom rating halves before numbering; with an odd field, the Round 1 bye is drawn at random from the bottom half.</li>
+        <li><strong>Randomization:</strong> If selected, players are shuffled separately inside their rating groups before numbering (top/bottom halves for fewer than 16 players; Groups A, B, and C for 16+ players). With an odd field, the Round 1 bye is drawn at random from the bottom group.</li>
         <li><strong>Forfeit &amp; Withdrawal:</strong> When a player is withdrawn, their scheduled opponent is automatically awarded a point (w.o.). If a double forfeit (<code>0-0 (F)</code>) has been recorded and both players are subsequently withdrawn, neither player is awarded a point.</li>
         <li><strong>Autosave &amp; Backups:</strong> Settings and tournament data autosave continuously to browser storage (<code>localStorage</code>). Save JSON backups regularly if you need to restore an earlier round.</li>
       </ul>
@@ -816,6 +816,11 @@ function parsePlayerEntries(text) {
   return players;
 }
 
+function getGroupABSize(n) {
+  // Largest even k such that |A| = |B| = k and |C| = n - 2k >= k
+  return Math.floor(n / 6) * 2;
+}
+
 function parsePlayers() {
   const text = document.getElementById('player-input').value;
   const rawPlayers = parsePlayerEntries(text);
@@ -834,12 +839,20 @@ function parsePlayers() {
   let orderedPlayers = players;
 
   if (randomize && players.length >= 4) {
-    const isOdd = players.length % 2 !== 0;
-    const m = (isOdd ? players.length - 1 : players.length) / 2;
-    const topHalf = shuffleArray(players.slice(0, m));
-    // If odd, the extra player is included in the bottom half before shuffling
-    const bottomHalf = shuffleArray(players.slice(m));
-    orderedPlayers = [...topHalf, ...bottomHalf];
+    if (players.length >= 16) {
+      const k = getGroupABSize(players.length);
+      const groupA = shuffleArray(players.slice(0, k));
+      const groupB = shuffleArray(players.slice(k, 2 * k));
+      const groupC = shuffleArray(players.slice(2 * k));
+      orderedPlayers = [...groupA, ...groupB, ...groupC];
+    } else {
+      const isOdd = players.length % 2 !== 0;
+      const m = (isOdd ? players.length - 1 : players.length) / 2;
+      const topHalf = shuffleArray(players.slice(0, m));
+      // If odd, the extra player is included in the bottom half before shuffling
+      const bottomHalf = shuffleArray(players.slice(m));
+      orderedPlayers = [...topHalf, ...bottomHalf];
+    }
   }
 
   return orderedPlayers.map((p, i) => ({
@@ -1018,31 +1031,67 @@ function simulateTournament() {
 
 function generateRound1() {
   const activePlayers = state.players.filter(p => !p.withdrawn);
-  let byePlayer = null;
-  const playersToPair = [...activePlayers];
-
-  if (playersToPair.length % 2 !== 0) {
-    byePlayer = playersToPair.pop();
-  }
-
-  const m = playersToPair.length / 2;
-  const topHalf = playersToPair.slice(0, m);
-  const bottomHalf = playersToPair.slice(m, 2 * m);
-
   const pairings = [];
   let board = 1;
 
-  // Alternating colors down the seed list:
-  // Top half: 1:W, 2:B, 3:W, 4:B...  Bottom half: opposite.
-  for (let i = 0; i < m; i++) {
-    const topGetsWhite = (i % 2 === 0);
-    const white = topGetsWhite ? topHalf[i] : bottomHalf[i];
-    const black = topGetsWhite ? bottomHalf[i] : topHalf[i];
-    pairings.push({ board: board++, white, black, result: '' });
-  }
+  if (activePlayers.length >= 16) {
+    const k = getGroupABSize(activePlayers.length);
+    const groupA = activePlayers.slice(0, k);
+    const groupB = activePlayers.slice(k, 2 * k);
+    const groupC = activePlayers.slice(2 * k);
 
-  if (byePlayer) {
-    pairings.push({ board: board++, white: byePlayer, black: null, result: '1-0 (Bye)' });
+    let byePlayer = null;
+    if (groupC.length % 2 !== 0) {
+      byePlayer = groupC.pop();
+    }
+
+    // Group A meets Group B: alternating colours down Group A (W, B, W, B...), opposite in Group B
+    for (let i = 0; i < k; i++) {
+      const aGetsWhite = (i % 2 === 0);
+      const white = aGetsWhite ? groupA[i] : groupB[i];
+      const black = aGetsWhite ? groupB[i] : groupA[i];
+      pairings.push({ board: board++, white, black, result: '' });
+    }
+
+    // Group C is paired separately (top half vs bottom half), starting opposite to Group A
+    const cHalf = groupC.length / 2;
+    const cTop = groupC.slice(0, cHalf);
+    const cBottom = groupC.slice(cHalf, 2 * cHalf);
+
+    for (let i = 0; i < cHalf; i++) {
+      const cTopGetsWhite = (i % 2 !== 0);
+      const white = cTopGetsWhite ? cTop[i] : cBottom[i];
+      const black = cTopGetsWhite ? cBottom[i] : cTop[i];
+      pairings.push({ board: board++, white, black, result: '' });
+    }
+
+    if (byePlayer) {
+      pairings.push({ board: board++, white: byePlayer, black: null, result: '1-0 (Bye)' });
+    }
+  } else {
+    let byePlayer = null;
+    const playersToPair = [...activePlayers];
+
+    if (playersToPair.length % 2 !== 0) {
+      byePlayer = playersToPair.pop();
+    }
+
+    const m = playersToPair.length / 2;
+    const topHalf = playersToPair.slice(0, m);
+    const bottomHalf = playersToPair.slice(m, 2 * m);
+
+    // Alternating colours down the seed list:
+    // Top half: 1:W, 2:B, 3:W, 4:B...  Bottom half: opposite.
+    for (let i = 0; i < m; i++) {
+      const topGetsWhite = (i % 2 === 0);
+      const white = topGetsWhite ? topHalf[i] : bottomHalf[i];
+      const black = topGetsWhite ? bottomHalf[i] : topHalf[i];
+      pairings.push({ board: board++, white, black, result: '' });
+    }
+
+    if (byePlayer) {
+      pairings.push({ board: board++, white: byePlayer, black: null, result: '1-0 (Bye)' });
+    }
   }
 
   state.rounds.push({ roundNum: 1, pairings });
