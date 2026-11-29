@@ -166,6 +166,9 @@
 
     <div class="rules-box">
       <h3>Pairing System: Block-Colour Swiss</h3>
+<p>
+Block-Colour Swiss is based on the premise that double and triple colour sequences are advantageous rather than detrimental to players. Accordingly, the algorithm preferentially assigns colours in blocks of two. When this is not possible, it uses blocks of three, and only as a last resort assigns a single colour. It is the first Swiss pairing system to achieve perfect colour balance in tournaments with an even number of rounds. In tournaments with an odd number of rounds, colour imbalance is restricted to ±1 for every player.
+</p>
       <ul>
         <li><strong>Round 1:</strong> With fewer than 16 players, the top half of the seed list is paired against the bottom half in seeding order (Seed #1 White, Seed #2 Black… in the top half, and opposite in the bottom half). With 16 or more players, the field is partitioned by rating into three groups—A (top), B, and C (bottom)—where A and B have equal even sizes and C is largest or equally large; Group A meets Group B while Group C is paired separately, with alternating colours down Group A and opposite in the rest. With an odd number of players, the lowest-seeded player receives a bye.</li>
         <li><strong>Round 2+:</strong> Players are ordered by descending score, the selected tie-break (WNT or Buchholz/S-B), and initial seeding. Pairings are solved top-down with a general-graph matching check (Edmonds Blossom) so valid pairings are found reliably without deadlocks.</li>
