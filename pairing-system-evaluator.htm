@@ -6420,12 +6420,9 @@ function ClubSwissCore() {
     const s2 = getColorStats(p2);
     if (s1.whites < s2.whites) return { white: p1, black: p2 };
     if (s2.whites < s1.whites) return { white: p2, black: p1 };
-    const r1 = Number.isFinite(p1.rating) ? p1.rating : -Infinity;
-    const r2 = Number.isFinite(p2.rating) ? p2.rating : -Infinity;
-    if (r1 !== r2) {
-      return r1 < r2 ? { white: p1, black: p2 } : { white: p2, black: p1 };
-    }
-    return p1._clubSeed > p2._clubSeed ? { white: p1, black: p2 } : { white: p2, black: p1 };
+    return compareClubStandings(p1, p2) > 0
+      ? { white: p1, black: p2 }
+      : { white: p2, black: p1 };
   }
 
   function getValidColorAssignment(p1, p2, maxStreakAllowed = 3) {
