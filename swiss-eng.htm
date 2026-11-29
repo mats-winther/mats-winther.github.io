@@ -203,7 +203,7 @@ code {
         <li><strong>Round 1:</strong> Players are divided into four groups (quadrants). Q1 is assigned White against Q2 following seeding order; similarly, Q3 is assigned White against Q4. (This applies when there are 16 or more players. Otherwise, the top half is paired against the bottom half, and Swiss pairing begins at Round 2. For uneven groups, sizes are adjusted automatically, and with an odd number of players, the lowest-rated gets a bye.)</li>
         <li><strong>Round 2:</strong> Winners of the first half play winners of the second half in seeding order. Colors alternate from Round 1. (Exceptionally, if the higher-seeded player had Black in Round 1 and the lower-seeded player had White, the colors are reversed.)</li>
         <li><strong>Round 3+:</strong> Swiss pairings begin. Players are sorted by score, the selected tie-break (WNT or Buchholz), and initial seeding. Pairings are generated top-down.</li>
-        <li><strong>Color Allocation:</strong> The player with fewer White games receives White. If equal, the lowest-rated player receives White (or lower-seeded if equal rating). Color balance is nearly guaranteed (color difference will rarely reach 2). If color balance conflicts with the 2-in-a-row rule, up to three games in a row with the same color are permitted.</li>
+        <li><strong>Color Allocation:</strong> The player with fewer White games receives White. If equal, the player lower in the pairing list receives White. Color balance is nearly guaranteed (color difference will rarely reach 2). If color balance conflicts with the 2-in-a-row rule, up to three games in a row with the same color are permitted.</li>
 <li><strong>Randomization:</strong> If "Randomize players" is selected, the rating groups are preserved but shuffled, ensuring greater variety in first-round pairings for the same group of club players. If the number of players is uneven, the player receiving the BYE is selected at random from Q4.</li>
 <li><strong>Forfeit &amp; Withdrawal:</strong> When a player is withdrawn, their scheduled opponent is automatically awarded a point (w.o.). If a double forfeit (<code>0-0 (F)</code>) has been recorded and both players are subsequently withdrawn, neither player is awarded a point.</li>
 <li><strong>Autosave &amp; Backups:</strong>
@@ -1099,21 +1099,11 @@ function generateRound2() {
       } else if (pAColorR1 === 'W' && pBColorR1 === 'B') {
         white = pB; black = pA; // pB had Black, so give pB White
       } else {
-        // If both had the same color in R1, lowest rated player receives White
-        const rA = Number.isFinite(pA.rating) ? pA.rating : -Infinity;
-        const rB = Number.isFinite(pB.rating) ? pB.rating : -Infinity;
-        if (rA !== rB) {
-          if (rA < rB) {
-            white = pA; black = pB;
-          } else {
-            white = pB; black = pA;
-          }
+        // If both had the same color in R1, the player lower in the pairing list receives White
+        if (compareStandings(pA, pB) > 0) {
+          white = pA; black = pB;
         } else {
-          if (pA.seed < pB.seed) {
-            black = pA; white = pB;
-          } else {
-            black = pB; white = pA;
-          }
+          white = pB; black = pA;
         }
       }
 
@@ -1207,7 +1197,7 @@ function canAssignColors(whitePlayer, blackPlayer, maxStreak) {
 /**
  * Default color preference when both color orders are legal.
  * The player with fewer White games receives White.
- * If equal, the lowest rated player receives White.
+ * If equal, the player lower in the pairing list receives White.
  */
 function choosePreferredColor(p1, p2) {
   const s1 = getColorStats(p1);
@@ -1216,14 +1206,9 @@ function choosePreferredColor(p1, p2) {
   if (s1.whites < s2.whites) return { white: p1, black: p2 };
   if (s2.whites < s1.whites) return { white: p2, black: p1 };
 
-  // Lowest rated player receives White if white games are equal
-  const r1 = Number.isFinite(p1.rating) ? p1.rating : -Infinity;
-  const r2 = Number.isFinite(p2.rating) ? p2.rating : -Infinity;
-  if (r1 !== r2) {
-    return r1 < r2 ? { white: p1, black: p2 } : { white: p2, black: p1 };
-  }
-
-  return p1.seed > p2.seed ? { white: p1, black: p2 } : { white: p2, black: p1 };
+  return compareStandings(p1, p2) > 0
+    ? { white: p1, black: p2 }
+    : { white: p2, black: p1 };
 }
 
 /**
@@ -1425,7 +1410,7 @@ function renderPairings() {
     } else {
       const select = document.createElement('select');
       select.innerHTML = `
-        <option value="">Waiting</option>
+        <option value="">Pending</option>
         <option value="1-0" ${pair.result === '1-0' ? 'selected' : ''}>1-0</option>
         <option value="0.5-0.5" ${pair.result === '0.5-0.5' ? 'selected' : ''}>½-½</option>
         <option value="0-1" ${pair.result === '0-1' ? 'selected' : ''}>0-1</option>

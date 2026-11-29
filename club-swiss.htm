@@ -153,18 +153,38 @@ code {
       </div>
     </div>
 
-    <div style="margin-top: 16px;">
-      <label>Tie-break System (Standings and Pairings)</label>
-     <div class="radio-group">
-	<div class="radio-item">
-  	<input type="radio" name="tiebreak" value="wnt" aria-label="WNT" checked> WNT
-  	  <button type="button" onclick="openWntModal(event)"
-    	    style="background: #f1f5f9; color:#475569; border:1px solid #cbd5e1;
-             padding:1px 5px; font-size:12px; margin-left:6px;">
-    	    About WNT
-  	  </button>
-	</div>
-        <div class="radio-item"><input type="radio" name="tiebreak" value="buchholz" aria-label="Buchholz"> Buchholz</div>
+    <div class="settings-grid" style="margin-top: 16px; align-items: start;">
+      <div>
+        <label>Tie-break System (Standings and Pairings)</label>
+        <div class="radio-group">
+          <div class="radio-item">
+            <input type="radio" name="tiebreak" value="wnt" aria-label="WNT" checked> WNT
+            <button type="button" onclick="openWntModal(event)"
+                    style="background: #f1f5f9; color:#475569; border:1px solid #cbd5e1;
+                           padding:1px 5px; font-size:12px; margin-left:6px;">
+              About WNT
+            </button>
+          </div>
+          <div class="radio-item"><input type="radio" name="tiebreak" value="buchholz" aria-label="Buchholz"> Buchholz</div>
+        </div>
+      </div>
+
+      <div>
+        <label>Weighted Scoring</label>
+        <div style="display: flex; align-items: center; gap: 8px; background: #f8fafc; border: 1px solid var(--border); padding: 6px 10px; border-radius: 6px; font-size: 13px;">
+          <label style="display: inline-flex; align-items: center; gap: 6px; margin: 0; cursor: pointer; white-space: nowrap;">
+            <input type="checkbox" id="setup-weighted-scoring-enabled" onchange="syncWeightedFromSetup(true)">
+            <span>Enable</span>
+          </label>
+          <input type="text" id="setup-weighted-scoring-input" value="3:1:0.5;6:2:1;9:4:1.5"
+                 title="Format: rounds:win:draw (1–4 groups, separated by ; or space)"
+                 style="flex: 1; min-width: 140px; padding: 4px 8px; font-size: 13px; font-family: monospace;"
+                 oninput="syncWeightedFromSetup(false)">
+          <button type="button" onclick="openWeightedModal(event)"
+                  title="About Weighted Scoring"
+                  aria-label="About Weighted Scoring"
+                  style="width: 22px; height: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: #f1f5f9; color: #475569; border: 1px solid var(--border); border-radius: 4px; font-size: 12px; font-weight: 700; line-height: 1; flex-shrink: 0;">?</button>
+        </div>
       </div>
     </div>
 
@@ -176,9 +196,9 @@ code {
         <li><strong>Round 2:</strong> A and B are paired by score. Within a score group, A against B is preferred and B receives White, but when the groups cannot be matched evenly, equal scores are paired against each other. Group C is again paired separately. (If both pools have an odd number of players, e.g. after a withdrawal, everybody is paired in one pool.)</li>
         <li><strong>Round 3+:</strong> All players are paired together. Players are sorted by score, the selected tie-break (WNT or Buchholz), and initial seeding. Pairings are generated top-down.</li>
         <li><strong>Fewer than 16 players:</strong> The top half is randomized and paired against the randomized bottom half in Round 1. The top half always has White. Swiss pairing begins at Round 2. For an uneven bottom half, the BYE player is drawn at random.</li>
-        <li><strong>Color Allocation:</strong> The player with fewer White games receives White. If equal, the lowest-rated player receives White (or lower-seeded if equal rating). Color balance is nearly guaranteed (color difference will rarely reach 2). If color balance conflicts with the 2-in-a-row rule, up to three games in a row with the same color are permitted.</li>
-<li><strong>Forfeit &amp; Withdrawal:</strong> When a player is withdrawn, their scheduled opponent is automatically awarded a point (w.o.). If a double forfeit <code>(0-0 (F)</code>) has been recorded and both players are subsequently withdrawn, neither player is awarded a point.</li>
-<li><strong>Autosave &amp; Backups:</strong>
+	<li><strong>Color Allocation:</strong> The player with fewer White games receives White. If equal, the player lower in the pairing list receives White. Color balance is nearly guaranteed (color difference will rarely reach 2). If color balance conflicts with the 2-in-a-row rule, up to three games in a row with the same color are permitted.</li>
+	<li><strong>Forfeit &amp; Withdrawal:</strong> When a player is withdrawn, their scheduled opponent is automatically awarded a point (w.o.). If a double forfeit <code>(0-0 (F)</code>) has been recorded and both players are subsequently withdrawn, neither player is awarded a point.</li>
+	<li><strong>Autosave &amp; Backups:</strong>
 Settings and tournament data autosave continuously to browser storage (<code>localStorage</code>). To run separate tournaments simultaneously without overwriting data, use different browsers (e.g., Chrome and Edge) or different browser profiles. For added safety, save JSON backups regularly. To correct a previously entered result from an earlier round, restore the backup from that round and re-enter the results.</li>
       </ul>
     </div>
@@ -353,7 +373,7 @@ Example: 3:1:0.5;6:2:1;9:4:1.5
 • Rounds 4–6: 2 for win, 1 for draw, 0 for loss (rapid)
 • Rounds 7–9: 4 for win, 1.5 for draw, 0 for loss (classical)</div>
     <p style="font-size: 0.92rem; line-height: 1.5; color: #334155; margin-bottom: 18px;">
-      Groups may be separated by semicolons (<code>;</code>) or spaces. Check the <strong>Weighted Scoring</strong> box to recalculate the <strong>Score</strong> column in Final Standings. Pairings and tie-breaks remain based on standard scoring.
+      Groups may be separated by semicolons (<code>;</code>) or spaces. Check the <strong>Weighted Scoring</strong> box to recalculate the <strong>Score</strong> column in Standings list. Pairings and tie-breaks remain based on standard scoring.
     </p>
     <div class="btn-bar" style="justify-content: flex-end; margin-top: 0;">
       <button type="button" onclick="closeWeightedModal()">Close</button>
@@ -443,6 +463,7 @@ let state = {
   currentRound: 0,
   finished: false,
   tieBreakSystem: 'wnt',
+  weightedScoring: { enabled: false, spec: '3:1:0.5;6:2:1;9:4:1.5' },
   useGroups: false,   // true when there are 16 or more players (groups A/B/C)
   players: [],
   rounds: []
@@ -550,6 +571,11 @@ function loadTournamentObject(loaded) {
 
     if (!loaded.tieBreakSystem) loaded.tieBreakSystem = 'wnt';
     if (loaded.useGroups === undefined) loaded.useGroups = false;
+
+    if (!loaded.weightedScoring) {
+      loaded.weightedScoring = { enabled: false, spec: '3:1:0.5;6:2:1;9:4:1.5' };
+    }
+    applyWeightedScoringUI(loaded.weightedScoring);
 
     // Re-link player object references to maintain integrity
     const pMap = new Map(loaded.players.map(p => [p.id, p]));
@@ -993,7 +1019,17 @@ function startTournament() {
   state.rounds = [];
   state.currentRound = 1;
   state.finished = false;
-
+  const setupCb = document.getElementById('setup-weighted-scoring-enabled');
+  const setupInput = document.getElementById('setup-weighted-scoring-input');
+  if (setupCb && setupCb.checked && !parseWeightedScoring(setupInput.value)) {
+    alert('Invalid Weighted Scoring format. Use 1 to 4 entries like 3:1:0.5;6:2:1;9:4:1.5 (separated by ; or space).');
+    return;
+  }
+  state.weightedScoring = {
+    enabled: !!(setupCb && setupCb.checked),
+    spec: setupInput ? setupInput.value : '3:1:0.5;6:2:1;9:4:1.5'
+  };
+  applyWeightedScoringUI(state.weightedScoring);
   document.getElementById('setup-section').style.display = 'none';
   generateRound1();
   autosave();
@@ -1161,7 +1197,7 @@ function canAssignColors(whitePlayer, blackPlayer, maxStreak) {
 /**
  * Default color preference when both color orders are legal.
  * The player with fewer White games receives White.
- * If equal, the lowest rated player receives White.
+ * If equal, the player lower in the pairing list receives White.
  */
 function choosePreferredColor(p1, p2) {
   const s1 = getColorStats(p1);
@@ -1170,13 +1206,9 @@ function choosePreferredColor(p1, p2) {
   if (s1.whites < s2.whites) return { white: p1, black: p2 };
   if (s2.whites < s1.whites) return { white: p2, black: p1 };
 
-  const r1 = Number.isFinite(p1.rating) ? p1.rating : -Infinity;
-  const r2 = Number.isFinite(p2.rating) ? p2.rating : -Infinity;
-  if (r1 !== r2) {
-    return r1 < r2 ? { white: p1, black: p2 } : { white: p2, black: p1 };
-  }
-
-  return p1.seed > p2.seed ? { white: p1, black: p2 } : { white: p2, black: p1 };
+  return compareStandings(p1, p2) > 0
+    ? { white: p1, black: p2 }
+    : { white: p2, black: p1 };
 }
 
 /**
@@ -1652,20 +1684,52 @@ function getDisplayScore(p) {
   return total;
 }
 
+function applyWeightedScoringUI(ws) {
+  const enabled = !!(ws && ws.enabled);
+  const spec = (ws && typeof ws.spec === 'string') ? ws.spec : '3:1:0.5;6:2:1;9:4:1.5';
+  ['weighted-scoring-enabled', 'setup-weighted-scoring-enabled'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.checked = enabled;
+  });
+  ['weighted-scoring-input', 'setup-weighted-scoring-input'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = spec;
+  });
+}
+
+function syncWeightedFromSetup(isToggle) {
+  const cb = document.getElementById('setup-weighted-scoring-enabled');
+  const input = document.getElementById('setup-weighted-scoring-input');
+  if (isToggle && cb.checked && !parseWeightedScoring(input.value)) {
+    alert('Invalid format. Use 1 to 4 entries like 3:1:0.5;6:2:1;9:4:1.5 (separated by ; or space).');
+    cb.checked = false;
+    return;
+  }
+  state.weightedScoring = { enabled: cb.checked, spec: input.value };
+  applyWeightedScoringUI(state.weightedScoring);
+}
+
 function toggleWeightedScoring() {
   const cb = document.getElementById('weighted-scoring-enabled');
   const input = document.getElementById('weighted-scoring-input');
   if (cb.checked && !parseWeightedScoring(input.value)) {
-  alert('Invalid format. Use 1 to 4 entries like 3:1:0.5;6:2:1;9:4:1.5 (separated by ; , or space).');
+    alert('Invalid format. Use 1 to 4 entries like 3:1:0.5;6:2:1;9:4:1.5 (separated by ; or space).');
     cb.checked = false;
     return;
   }
+  state.weightedScoring = { enabled: cb.checked, spec: input.value };
+  applyWeightedScoringUI(state.weightedScoring);
+  autosave();
   showFinalStandings();
 }
 
 function onWeightedScoringInput() {
   const cb = document.getElementById('weighted-scoring-enabled');
-  if (cb && cb.checked && parseWeightedScoring(document.getElementById('weighted-scoring-input').value)) {
+  const input = document.getElementById('weighted-scoring-input');
+  if (cb && cb.checked && parseWeightedScoring(input.value)) {
+    state.weightedScoring = { enabled: true, spec: input.value };
+    applyWeightedScoringUI(state.weightedScoring);
+    autosave();
     showFinalStandings();
   }
 }
@@ -1673,7 +1737,7 @@ function onWeightedScoringInput() {
 function standingsRowHtml(p, idx, withColors) {
   const groupCell = state.useGroups ? `<td>${escapeHtml(p.group || '')}</td>` : '';
   const titlePart = p.title ? ` (${escapeHtml(p.title)})` : '';
-     const displayScore = withColors ? getDisplayScore(p) : p.score;
+     const displayScore = getDisplayScore(p);
   let colorCell = '';
   if (withColors) {
     const colorHistory = (p.history || [])
@@ -1723,7 +1787,7 @@ function openStandingsModal() {
   const tbody = document.getElementById('modal-standings-body');
   tbody.innerHTML = '';
 
-  getSortedStandings().forEach((p, idx) => {
+  [...state.players].sort(compareFinalStandings).forEach((p, idx) => {
     const tr = document.createElement('tr');
     tr.innerHTML = standingsRowHtml(p, idx, false);
     tbody.appendChild(tr);

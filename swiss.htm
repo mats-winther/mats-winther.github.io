@@ -203,7 +203,7 @@ code {
         <li><strong>Rond 1:</strong> Spelarna delas in i fyra grupper (kvadranter). K1 tilldelas vit mot K2 enligt seedningsordning; likaså tilldelas K3 vit mot K4. (Detta gäller vid 16 eller fler spelare. Annars lottas övre halvan mot undre halvan, och schweizerlottning börjar vid rond 2. Vid ojämna grupper justeras storlekarna automatiskt, och vid udda antal spelare får den lägst rankade frirond.)</li>
         <li><strong>Rond 2:</strong> Vinnarna från den första halvan möter vinnarna från den andra halvan enligt seedningsordningen. Färgerna växlar från rond 1. (I undantagsfall omkastas färgerna om den högre seedade spelaren hade svart i rond 1 och den lägre seedade spelaren hade vit.)</li>
         <li><strong>Rond 3+:</strong> Schweizerlottning börjar. Spelarna sorteras efter poäng, vald särskiljning (WNT eller Buchholz) och ursprunglig seedning. Lottning sker uppifrån och ned.</li>
-        <li><strong>Färgfördelning:</strong> Spelaren med färre partier med vit får vit. Om lika får spelaren med lägst rating vit (eller lägre seedad vid samma rating). Färgbalansen är i det närmaste garanterad (färgskillnaden kommer sällan att uppgå till 2). Om färgbalansen krockar med 2-i-rad-regeln tillåts upp till tre partier i rad med samma färg.</li>
+        <li><strong>Färgfördelning:</strong> Spelaren med färre partier med vit får vit. Vid lika tilldelas vit till den spelare som står lägre i lottningslistan. Färgbalansen är i det närmaste garanterad (färgskillnaden kommer sällan att uppgå till 2). Om färgbalansen krockar med 2-i-rad-regeln tillåts upp till tre partier i rad med samma färg.</li>
         <li><strong>Randomisering:</strong> Om "Randomisera spelare" är markerad bevaras ratinggrupperna, men spelarna inom grupperna slumpas om. Detta ger större variation i första ronden för samma grupp klubbspelare. Om antalet spelare är udda tilldelas frironden slumpmässigt till en spelare i K4.</li>
         <li><strong>Förlust på walkover och strykning:</strong> När en spelare stryks tilldelas dennes planerade motståndare automatiskt en poäng (w.o.). Om en dubbel walkover (<code>0-0 (F)</code>) har registrerats och båda spelarna därefter stryks, tilldelas ingen av spelarna någon poäng.</li>
         <li><strong>Autosparande och säkerhetskopior:</strong> Inställningar och turneringsdata sparas automatiskt och kontinuerligt i webbläsarens lagringsutrymme (<code>localStorage</code>). För att köra separata turneringar samtidigt utan att skriva över data, använd olika webbläsare (t.ex. Chrome och Edge) eller separata webbläsarprofiler. För extra säkerhet, spara en JSON-säkerhetskopia efter varje rond. För att korrigera ett tidigare inrapporterat resultat från en tidigare rond, återställ säkerhetskopian från den ronden och mata in resultaten på nytt.</li>
@@ -1094,26 +1094,16 @@ function generateRound2() {
       const pAColorR1 = (pA.history && pA.history[0]) ? pA.history[0].color : null;
       const pBColorR1 = (pB.history && pB.history[0]) ? pB.history[0].color : null;
 
-      if (pAColorR1 === 'B' && pBColorR1 === 'W') {
+     if (pAColorR1 === 'B' && pBColorR1 === 'W') {
         white = pA; black = pB; // pA had Black, so give pA White
       } else if (pAColorR1 === 'W' && pBColorR1 === 'B') {
         white = pB; black = pA; // pB had Black, so give pB White
       } else {
-        // If both had the same color in R1, lowest rated player receives White
-        const rA = Number.isFinite(pA.rating) ? pA.rating : -Infinity;
-        const rB = Number.isFinite(pB.rating) ? pB.rating : -Infinity;
-        if (rA !== rB) {
-          if (rA < rB) {
-            white = pA; black = pB;
-          } else {
-            white = pB; black = pA;
-          }
+        // If both had the same color in R1, the player lower in the pairing list receives White
+        if (compareStandings(pA, pB) > 0) {
+          white = pA; black = pB;
         } else {
-          if (pA.seed < pB.seed) {
-            black = pA; white = pB;
-          } else {
-            black = pB; white = pA;
-          }
+          white = pB; black = pA;
         }
       }
 
@@ -1207,7 +1197,7 @@ function canAssignColors(whitePlayer, blackPlayer, maxStreak) {
 /**
  * Default color preference when both color orders are legal.
  * The player with fewer White games receives White.
- * If equal, the lowest rated player receives White.
+ * If equal, the player lower in the pairing list receives White.
  */
 function choosePreferredColor(p1, p2) {
   const s1 = getColorStats(p1);
@@ -1216,14 +1206,9 @@ function choosePreferredColor(p1, p2) {
   if (s1.whites < s2.whites) return { white: p1, black: p2 };
   if (s2.whites < s1.whites) return { white: p2, black: p1 };
 
-  // Lowest rated player receives White if white games are equal
-  const r1 = Number.isFinite(p1.rating) ? p1.rating : -Infinity;
-  const r2 = Number.isFinite(p2.rating) ? p2.rating : -Infinity;
-  if (r1 !== r2) {
-    return r1 < r2 ? { white: p1, black: p2 } : { white: p2, black: p1 };
-  }
-
-  return p1.seed > p2.seed ? { white: p1, black: p2 } : { white: p2, black: p1 };
+  return compareStandings(p1, p2) > 0
+    ? { white: p1, black: p2 }
+    : { white: p2, black: p1 };
 }
 
 /**
