@@ -192,7 +192,7 @@ Winther Block-Colour Swiss is based on the premise that double and triple colour
       <input type="file" id="json-file-input" accept=".json" style="display:none">
       <button type="button" onclick="document.getElementById('txt-file-input').click()">📄 Load .txt / .csv File</button>
       <button type="button" onclick="document.getElementById('json-file-input').click()">📂 Load Tournament (JSON)</button>
-      <button type="button" class="secondary" onclick="load32ClubPlayers()">🧑‍🧒‍🧒 32 Club Players</button>
+      <button type="button" class="secondary" onclick="load60ClubPlayers()">🧑‍🧒‍🧒 60 Club Players</button>
       <button type="button" class="secondary" onclick="clearPlayerList()">🗑️ Clear</button>
       <button type="button" class="secondary" onclick="simulateTournament()">🎲 Simulate Tournament</button>
       <button type="button" onclick="startTournament()">▶️ Start Tournament</button>
@@ -606,7 +606,7 @@ function printFinalStandings() {
 // SAMPLE DATA & FILE INPUTS
 // ============================================================================
 
-function load32ClubPlayers() {
+function load60ClubPlayers() {
   const sample = [
     "Smith, Oliver;IM;Central Chess Club;2280",
     "Taylor, Jack;FM;Northside Chess Club;2245",
@@ -615,26 +615,54 @@ function load32ClubPlayers() {
     "Evans, Charlie;FM;Riverside Chess Club;2165",
     "Walker, Thomas;;Northside Chess Club;2140",
     "Robinson, George;CM;University Chess Club;2115",
+    "Wright, Sebastian;;Northside Chess Club;2100",
     "Al-Mansoor, Yusuf;FM;Central Chess Club;2095",
+    "King, Alexander;;University Chess Club;2085",
+    "Edwards, Hannah;WFM;Central Chess Club;2080",
     "Thompson, William;;West End Chess Club;2070",
+    "Collins, Liam;;West End Chess Club;2060",
     "White, Daniel;;Riverside Chess Club;2050",
+    "Stewart, Noah;;Riverside Chess Club;2040",
     "Hall, Matthew;;Northside Chess Club;2030",
+    "Sanchez, Mateo;;Northside Chess Club;2020",
     "Green, Samuel;;University Chess Club;2010",
+    "Murphy, Ethan;;University Chess Club;2000",
     "Parker, Emily;WFM;Central Chess Club;1990",
+    "Rogers, Charlotte;;Central Chess Club;1980",
     "Martin, Joseph;;West End Chess Club;1970",
+    "Cook, Oscar;;West End Chess Club;1960",
     "Clark, David;;Riverside Chess Club;1950",
+    "Morgan, Mason;;Riverside Chess Club;1940",
     "Lewis, Benjamin;;Northside Chess Club;1930",
+    "Bell, Grace;;Northside Chess Club;1920",
     "Clarke, Edward;;University Chess Club;1910",
+    "Cooper, Theo;;University Chess Club;1900",
     "Jackson, Henry;;Central Chess Club;1890",
+    "Richardson, Max;;Central Chess Club;1885",
+    "Cox, Isaac;;West End Chess Club;1880",
     "Wood, Lucas;;West End Chess Club;1870",
+    "Howard, Amelia;;Riverside Chess Club;1860",
     "Turner, Arthur;;Riverside Chess Club;1850",
+    "Peterson, Dylan;;Northside Chess Club;1840",
     "Scott, Leo;;Northside Chess Club;1830",
+    "Gray, Logan;;University Chess Club;1820",
     "Mensah, Kofi;;University Chess Club;1810",
+    "Ramirez, Sofia;;Central Chess Club;1800",
     "Morris, Charles;;Central Chess Club;1790",
+    "James, Caleb;;West End Chess Club;1785",
+    "Hughes, Owen;;Riverside Chess Club;1780",
     "Ward, Robert;;West End Chess Club;1770",
+    "Price, Isla;;Northside Chess Club;1765",
+    "Ross, Adam;;University Chess Club;1760",
     "Watson, Louis;;Riverside Chess Club;1750",
+    "Foster, Toby;;Central Chess Club;1745",
+    "Powell, Chloe;;West End Chess Club;1740",
     "Davis, Frederick;;Northside Chess Club;1730",
+    "Jenkins, Luke;;Riverside Chess Club;1725",
+    "Perry, Gabriel;;Northside Chess Club;1720",
     "Miller, Archie;;University Chess Club;1710",
+    "Butler, Freya;;University Chess Club;1705",
+    "Barnes, Hugo;;Central Chess Club;1700",
     "Baker, Albert;;Central Chess Club;1690",
     "Brooks, Nathan;;West End Chess Club;1670",
     "Young, Peter;;Riverside Chess Club;1650",

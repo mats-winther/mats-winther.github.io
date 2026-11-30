@@ -191,7 +191,7 @@
       <input type="file" id="json-file-input" accept=".json" style="display:none">
       <button type="button" onclick="document.getElementById('txt-file-input').click()">📄 Läs in .txt- / .csv-fil</button>
       <button type="button" onclick="document.getElementById('json-file-input').click()">📂 Ladda turnering (JSON)</button>
-      <button type="button" class="secondary" onclick="load32ClubPlayers()">🧑‍🧒‍🧒 32 klubbspelare</button>
+      <button type="button" class="secondary" onclick="load60ClubPlayers()">🧑‍🧒‍🧒 60 klubbspelare</button>
       <button type="button" class="secondary" onclick="clearPlayerList()">🗑️ Rensa</button>
       <button type="button" class="secondary" onclick="simulateTournament()">🎲 Simulera turnering</button>
       <button type="button" onclick="startTournament()">▶️ Starta turnering</button>
@@ -605,7 +605,7 @@ function printFinalStandings() {
 // SAMPLE DATA & FILE INPUTS
 // ============================================================================
 
-function load32ClubPlayers() {
+function load60ClubPlayers() {
   const sample = [
     "Andersson, Erik;IM;Stockholms Schacksällskap;2280",
     "Johansson, Lars;FM;Lunds ASK;2245",
@@ -614,26 +614,54 @@ function load32ClubPlayers() {
     "Eriksson, Johan;FM;Uppsala SSS;2165",
     "Gustafsson, Per;;Örgryte SK;2140",
     "Larsson, Mikael;CM;Norrköpings SK;2115",
+    "Holm, Gustav;;Lunds ASK;2100",
     "Al-Mansoor, Yusuf;FM;Stockholms Schacksällskap;2095",
+    "Sandberg, Viktor;;Limhamns SK;2085",
+    "Bergström, Astrid;WFM;Västerås SK;2080",
     "Olsson, Fredrik;;Lunds ASK;2070",
+    "Nyström, Oskar;;Uppsala SSS;2060",
     "Persson, Daniel;;Limhamns SK;2050",
+    "Engström, Henrik;;Örgryte SK;2040",
     "Lindberg, Mattias;;Västerås SK;2030",
+    "Forsberg, Hanna;;Norrköpings SK;2020",
     "Berg, Samuel;;Uppsala SSS;2010",
+    "Ekström, Filip;;Stockholms Schacksällskap;2000",
     "Lindqvist, Emma;WFM;Örgryte SK;1990",
+    "Lundgren, Marcus;;Lunds ASK;1980",
     "Martinsson, Jonas;;Norrköpings SK;1970",
+    "Håkansson, Maja;;Limhamns SK;1960",
     "Klark, David;;Stockholms Schacksällskap;1950",
+    "Wallin, Sebastian;;Västerås SK;1940",
     "Levander, Benjamin;;Lunds ASK;1930",
+    "Åkesson, Tobias;;Uppsala SSS;1920",
     "Klasson, Edvard;;Limhamns SK;1910",
+    "Söderberg, Linnea;;Örgryte SK;1900",
     "Jakobsson, Henrik;;Västerås SK;1890",
+    "Blomqvist, Anton;;Norrköpings SK;1885",
+    "Hedlund, Simon;;Stockholms Schacksällskap;1880",
     "Wood, Lukas;;Uppsala SSS;1870",
+    "Wikström, Clara;;Lunds ASK;1860",
     "Thörn, Artur;;Örgryte SK;1850",
+    "Nordström, Elias;;Limhamns SK;1840",
     "Scott, Leo;;Norrköpings SK;1830",
+    "Eklund, Rasmus;;Västerås SK;1820",
     "Mensah, Kofi;;Stockholms Schacksällskap;1810",
+    "Lindholm, Sara;;Uppsala SSS;1800",
     "Månsson, Karl;;Lunds ASK;1790",
+    "Löfgren, Axel;;Örgryte SK;1785",
+    "Nyberg, Jonathan;;Norrköpings SK;1780",
     "Vård, Robert;;Limhamns SK;1770",
+    "Magnusson, Ida;;Stockholms Schacksällskap;1765",
+    "Sjögren, Emil;;Lunds ASK;1760",
     "Vats, Ludvig;;Västerås SK;1750",
+    "Berggren, Viktor;;Limhamns SK;1745",
+    "Fransson, Nora;;Västerås SK;1740",
     "Davidsson, Fredrik;;Uppsala SSS;1730",
+    "Sundqvist, Adam;;Uppsala SSS;1725",
+    "Holmberg, Gabriel;;Örgryte SK;1720",
     "Miller, Arvid;;Örgryte SK;1710",
+    "Strömberg, Alva;;Norrköpings SK;1705",
+    "Lundqvist, Hugo;;Stockholms Schacksällskap;1700",
     "Bagare, Albin;;Norrköpings SK;1690",
     "Broström, Natan;;Stockholms Schacksällskap;1670",
     "Bengtsson, Sofia;;Lunds ASK;1650",
