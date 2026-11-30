@@ -168,6 +168,28 @@
   återkommande klagomål av typen: &ldquo;Jag blev uppflyttad tre gånger&rdquo;. Men sådana invändningar visar inte att
   upprepade flyttningar i sig är orättvisa, särskilt inte mot slutet av turneringen när poänggrupperna blir mindre.<br>
   <br>
+  Såvitt jag vet har FIDE aldrig publicerat någon kvantitativ analys som visar att en aggressiv minimering av dubbel
+  färg ger bättre turneringsresultat. Betoningen på färgväxling tycks i stort sett vila på tradition och spelarnas
+  preferenser. Perfekt färgväxling ser helt enkelt bättre ut, och om spelarna vill ha färgväxling bör de få så mycket
+  av den som möjligt. Många spelare är dock kanske inte medvetna om att denna preferens kan medföra en kostnad i form
+  av minskad rättvisa. Visserligen spelar detta inte så stor roll i amatörturneringar, men i normturneringar är det
+  viktigt. Vi kan inte utgå från att varje avsteg från en poängoptimal lottning är berättigat enbart därför att det
+  undviker dubbel färg. Om färgväxling inte utgör någon betydande rättviseaspekt, är varje försämring av
+  lottningskvaliteten som görs för att bevara den per definition en nettoförlust. Även om färgväxling faktiskt bidrar
+  till rättvisan, kan dess betydelse vara alltför liten för att uppväga kostnaden i form av sämre lottningskvalitet,
+  vilket innebär att avvägningen sammantaget fortfarande blir negativ. Bevisbördan ligger därför på dem som vill offra
+  lottningskvalitet för att uppnå färgväxling, inte på dem som är villiga att tolerera enstaka dubbelfärger för att
+  uppnå starkare lottningar totalt sett.<br>
+  <br>
+  För att demonstrera denna idé har jag utvecklat <a href="../fbschweizer.htm" title=
+  "Turneringshanterare för Winthers färgblockschweizer">Winthers färgblockschweizer</a>, ett schweizersystem som
+  tillämpar motsatta färgpreferenser jämfört med traditionella schweizersystem. Algoritmen tilldelar i första hand
+  färger i tvåpartiblock. Om detta inte är möjligt används trepartiblock, och endast i undantagsfall tilldelas en
+  enskild färg. Winthers färgblockschweizer är det första schweizersystem som åstadkommer perfekt färgbalans i
+  turneringar med ett jämnt antal ronder. För första gången i schackets historia kan sex-, åtta- och
+  tiorondersturneringar arrangeras så att varje spelare erhåller exakt lika många vita som svarta partier. I
+  turneringar med ett udda antal ronder begränsas färgobalansen till &plusmn;1 för varje spelare.<br>
+  <br>
   <span class="bigger">Slutsats</span><br>
   <br>
   FIDE:s lottningssystem tycks i stor utsträckning optimera formella kriterier snarare än tävlingsmässig rättvisa.
@@ -183,6 +205,22 @@
   FIDE bör i stället stödja normal schweizerlottning: seedad lottning i första ronden, förbud mot trippelfärger, allmän
   färgbalans (så att spelarna får ungefär lika många vita som svarta partier) samt rangordning inom poänggrupperna
   efter poäng, kvalitetspoäng och TPN. Dubbelfärger och flyttningshistorik bör däremot inte påverka lottningen.<br>
+  <br>
+  Såvitt jag vet har FIDE aldrig publicerat någon kvantitativ analys som visar att aggressiv minimering av dubbelfärg
+  ger bättre lottningsresultat. Betoningen på färgväxling tycks i stort sett vila på tradition och spelarnas
+  preferenser. Perfekt färgväxling ser helt enkelt bättre ut, och om spelarna vill ha färgväxling bör de få så mycket
+  av det som möjligt. Troligen är spelarna inte medvetna om att denna preferens kan medföra en kostnad i form av
+  minskad rättvisa. Visserligen spelar detta inte så stor roll i amatörturneringar, men i normturneringar är det
+  viktigt.<br>
+  <br>
+  Vi kan inte utgå från att varje avsteg från en poängoptimerad lottning är berättigat enbart därför att det undviker
+  dubbelfärg. Om färgväxling inte minskar rättviseaspekten är varje försämring av lottningskvaliteten som görs för att
+  bevara den per definition en nettoförlust. Även om färgväxling faktiskt bidrar till rättvis lottning, kan dess
+  betydelse vara alltför liten för att uppväga kostnaden i form av sämre lottningskvalitet, vilket innebär att
+  avvägningen sammantaget fortfarande blir negativ.<br>
+  <br>
+  Bevisbördan ligger därför på dem som vill offra lottningskvalitet för att uppnå färgväxling, inte på dem som är
+  villiga att tolerera enstaka dubbelfärger för att uppnå starkare lottningar totalt sett.<br>
   <br>
   <span class="bigger">Statistik från simuleringar av lottningssystem</span><br>
   <br>

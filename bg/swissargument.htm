@@ -4,7 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link href="style4.css" rel="stylesheet" type="text/css">
-  <meta name="description" content="An examination of standard Swiss pairing and its advantages over modern FIDE pairing systems.">
+  <meta name="description" content=
+  "An examination of standard Swiss pairing and its advantages over modern FIDE pairing systems.">
   <meta name="keywords" content="Swiss, Dutch, Dubov, Burstein, Lim, pairing systems, chess">
   <meta name="author" content="Mats Winther">
   <link rel="canonical" href="https://mats-winther.github.io/bg/swissargument.htm">
@@ -104,7 +105,7 @@
   </style>
 </head>
 <body>
-  <p></p><a class="c1" href="chessvar.htm" title="Chess variants"><img src="gifs/ghome_but.gif" alt="HOME"></a>
+  <p></p><a class="c1" href="chessvar.htm" title="Chess variants"><img src="gifs/ghome_but.gif" alt="HOME"></a> 
   <!-- <a href="" class="c2"><img src="gifs/pdfdwn1.gif" alt="PDF"></a> -->
   <p><br></p>
   <h1>A Case for Standard Swiss Pairing over Modern FIDE Pairing Systems</h1>
@@ -112,17 +113,16 @@
   FIDE&rsquo;s pairing algorithms (Dutch, Dubov, Lim, and Burstein) aim to reduce the number of upfloats and downfloats
   between score brackets as well as the number of double colours (WW and BB). The question is why.<br>
   <br>
-  FIDE seems to assume that a colour sequence such as WBWBWBWBW is better than WWBBWWBBW. However, this
-  is not self-evident. On the contrary, one could argue that the latter pattern is advantageous for the player. Someone
+  FIDE seems to assume that a colour sequence such as WBWBWBWBW is better than WWBBWWBBW. However, this is not
+  self-evident. On the contrary, one could argue that the latter pattern is advantageous for the player. Someone
   playing the same colour as in the previous round recalls their preparation more easily and does not need to readjust
   mentally. After all, playing with White versus Black involves two fundamentally different tasks. A tennis player
   would hardly want to switch between grass and clay before every match.<br>
   <br>
   One can therefore argue that a player who receives the colour sequence BBWWBBWWB is favoured over a player who
-  receives BWBWBWBWB. If this is true, the colour restrictions used in Dutch, Dubov, and Burstein may
-  paradoxically increase rather than decrease unfairness. In a 9-round tournament with 60 participants, roughly 45% of
-  players receive perfect colour alternation, while the remaining players may get sequences such as WBWWBBWWB or
-  BWBWBBWWB.<br>
+  receives BWBWBWBWB. If this is true, the colour restrictions used in Dutch, Dubov, and Burstein may paradoxically
+  increase rather than decrease unfairness. In a 9-round tournament with 60 participants, roughly 45% of players
+  receive perfect colour alternation, while the remaining players may get sequences such as WBWWBBWWB or BWBWBBWWB.<br>
   <br>
   How does this increase fairness? If double colours actually represent an advantage, it seems fairer for all players
   to receive roughly the same type of colour distribution. This is also what happens in normal Swiss pairing, where
@@ -163,9 +163,18 @@
   the reduction from approximately 83 floats (in normal Swiss pairing) to approximately 70 floats actually leads to any
   measurable improvement in tournament results. The Dutch system sacrifices pairing freedom to eliminate about 13
   floats. What measurable benefit is achieved by eliminating these floats? This mindset may, for instance, have emerged
-  from recurring complaints such as, &quot;I was floated up three times.&quot; However, such objections do not prove
+  from recurring complaints such as, &ldquo;I was floated up three times.&rdquo; However, such objections do not prove
   that repeated floats are inherently unfair, especially towards the end of the tournament when score brackets become
   smaller.<br>
+  <br>
+  To demonstrate this concept, I have developed <a href="../bcswiss.htm" title=
+  "Tournament handler for Winther Block-Colour Swiss">Winther Block-Colour Swiss</a>, a Swiss pairing system that
+  reverses the conventional colour preferences. The algorithm assigns colours in blocks of two games whenever possible.
+  When this is not possible, blocks of three games are used, and only as a last resort is a single colour assigned. The
+  Winther Block-Colour Swiss is the first Swiss pairing system to achieve perfect colour balance in tournaments with an
+  even number of rounds. For the first time in chess history, six-, eight-, and ten-round tournaments can be conducted
+  such that every player receives exactly the same number of White and Black games. In tournaments with an odd number
+  of rounds, colour imbalance is limited to &plusmn;1 for each player.<br>
   <br>
   <span class="bigger">Conclusion</span><br>
   <br>
@@ -182,6 +191,21 @@
   FIDE should instead support normal Swiss pairing: seeded pairing in the first round, a ban on triple colours, general
   colour balance (so that players receive roughly as many White as Black games), and ranking within score brackets by
   points, tiebreak score, and TPN. Double colours and float history, however, should not influence the pairings.<br>
+  <br>
+  As far as I am aware, FIDE has never published a quantitative analysis demonstrating that aggressive double-colour
+  minimization produces better tournament outcomes. The emphasis on colour alternation appears to rest largely on
+  tradition and player preference. Perfect colour alternation simply looks nicer, and if the players want colour
+  alternation, then they should get as much of it as possible. Many players may not be aware that this preference could
+  come at a cost in fairness. Admittedly, it does not matter much in amateur tournaments, but it is important in norm
+  events.<br>
+  <br>
+  We cannot assume that any departure from a score-optimal pairing is justified merely because it avoids a double
+  colour. If colour alternation is not a significant fairness concern, then any reduction in pairing quality undertaken
+  to preserve it is necessarily a net loss. Even if colour alternation does contribute to fairness, its contribution
+  may be too slight to outweigh the cost imposed on pairing quality, leaving the trade-off negative overall.<br>
+  <br>
+  The burden of proof therefore lies with those who wish to sacrifice pairing quality for colour alternation, not with
+  those who are willing to tolerate the occasional double-colour in order to achieve stronger pairings overall.<br>
   <br>
   <span class="bigger">Pairing Engine Simulation Statistics</span><br>
   <br>
