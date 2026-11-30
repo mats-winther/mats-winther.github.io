@@ -131,14 +131,18 @@
   nearly half the players getting perfect colour alternation while the rest get double colours. If double colours are
   advantageous, this means that some players are deprived of a benefit that other players enjoy.<br>
   <br>
-  The likely explanation is that players have complained when given three Black games in a row, which is completely
-  understandable. This happened frequently in the past when pairings were done manually with cards, for example under
-  the Monrad system. There, a player could even get four games in a row with the same colour.<br>
+  The most likely explanation is that players complained when they received three consecutive games with the Black
+  pieces. This often occurred in the past when pairings were made manually using cards, for example under the Monrad
+  system. In such tournaments, a player could even receive the same colour in four consecutive games. Triple-colour
+  sequences, however, are not a genuine problem, provided that overall colour balance remains within reasonable limits.
+  In Scandinavia, we know this from long experience with the Monrad system.<br>
   <br>
-  However, it does not follow from this that two games in a row with the same colour is a problem. Because triple
-  colours are undesirable, it has been assumed that double colours should also be avoided. This has led to restrictions
-  that limit pairing freedom without any proof that double colours carry a disadvantage. Triple colours never appear to
-  occur in normal Swiss pairing.<br>
+  However one may assess triple-colour sequences, it does not logically follow that double-colour sequences must also
+  be considered undesirable. The aversion to triple-colour sequences has led to the assumption that two consecutive
+  games with the same colour should likewise be avoided. This has resulted in restrictions that reduce pairing
+  flexibility, even though no evidence has been presented that double-colour sequences have any negative consequences.
+  Moreover, triple-colour sequences do not appear to arise under standard Swiss pairing based on a simplified pairing
+  model.<br>
   <br>
   FIDE&rsquo;s pairing algorithms also suppress floats between score brackets (floaters), albeit not as radically. A
   downfloat means that a player is paired against an opponent with a lower score. An upfloat means the opposite. In
@@ -166,6 +170,15 @@
   from recurring complaints such as, &ldquo;I was floated up three times.&rdquo; However, such objections do not prove
   that repeated floats are inherently unfair, especially towards the end of the tournament when score brackets become
   smaller.<br>
+  <br>
+  To demonstrate this concept, I have developed <a href="../bcswiss.htm" title=
+  "Tournament handler for Winther Block-Colour Swiss">Winther Block-Colour Swiss</a>, a Swiss pairing system that
+  reverses the conventional colour preferences. The algorithm assigns colours in blocks of two games whenever possible.
+  When this is not possible, blocks of three games are used, and only as a last resort is a single colour assigned. The
+  Winther Block-Colour Swiss is the first Swiss pairing system to achieve perfect colour balance in tournaments with an
+  even number of rounds. For the first time in chess history, six-, eight-, and ten-round tournaments can be conducted
+  such that every player receives exactly the same number of White and Black games. In tournaments with an odd number
+  of rounds, colour imbalance is limited to &plusmn;1 for each player.<br>
   <br>
   <span class="bigger">Conclusion</span><br>
   <br>

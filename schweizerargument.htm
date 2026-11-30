@@ -131,15 +131,16 @@
   får perfekt färgväxling medan de övriga får dubbelfärger. Om dubbelfärger är fördelaktiga innebär detta att vissa
   spelare berövas en förmån som andra spelare får ta del av.<br>
   <br>
-  Sannolikt är förklaringen att spelare har klagat när de fått tre svarta partier i rad, vilket är fullt förståeligt.
-  Detta inträffade ofta förr, när man lottade med kort enligt exempelvis Monradsystemet. Där kunde en spelare till och
-  med få fyra partier i rad med samma färg.<br>
+  Sannolikt är förklaringen att spelare har klagat när de fått tre svarta partier i rad. Detta inträffade ofta förr,
+  när man lottade med kort enligt exempelvis Monradsystemet. Där kunde en spelare till och med få fyra partier i rad
+  med samma färg. Trippla färgsekvenser är emellertid inte något verkligt problem, så länge den övergripande
+  färgbalansen hålls inom rimliga gränser. Detta vet vi i Skandinavien genom lång erfarenhet av Monradsystemet.<br>
   <br>
-  Men av detta följer inte att två partier i rad med samma färg är något problem. Eftersom trippelfärger är oönskade
-  har man antagit att även dubbelfärger bör undvikas. Detta har lett till restriktioner som begränsar lottningsfriheten
-  utan att det visats att dubbelfärger medför någon nackdel. Trippelfärger tycks aldrig förekomma i normal
-  schweizerlottning. (Lim-lottning producerar fortfarande trippelfärger för omkring en procent av deltagarna i
-  9-rondersturneringar med 60 deltagare.)<br>
+  Hur man än värderar trippelfärger följer det inte logiskt att dubbelfärger också måste betraktas som oönskade.
+  Motviljan mot trippelfärger har lett till antagandet att även två partier i följd med samma färg bör undvikas. Detta
+  har resulterat i restriktioner som minskar friheten vid lottningen, trots att det aldrig har visats att dubbelfärger
+  medför några negativa konsekvenser. Det är dessutom värt att notera att trippelfärger inte tycks uppstå vid normal
+  schweizerlottning enligt en förenklad modell.<br>
   <br>
   FIDE:s lottningsalgoritmer undertrycker också flyttningar mellan poänggrupper (floaters), om än inte lika radikalt.
   En nedflyttning (downfloat) innebär att en spelare lottas mot en motståndare med lägre poäng. En uppflyttning
@@ -180,6 +181,15 @@
   vilket innebär att avvägningen sammantaget fortfarande blir negativ. Bevisbördan ligger därför på dem som vill offra
   lottningskvalitet för att uppnå färgväxling, inte på dem som är villiga att tolerera enstaka dubbelfärger för att
   uppnå starkare lottningar totalt sett.<br>
+  <br>
+  För att demonstrera denna idé har jag utvecklat <a href="../fbschweizer.htm" title=
+  "Turneringshanterare för Winthers färgblockschweizer">Winthers färgblockschweizer</a>, ett schweizersystem som
+  tillämpar motsatta färgpreferenser jämfört med traditionella schweizersystem. Algoritmen tilldelar i första hand
+  färger i tvåpartiblock. Om detta inte är möjligt används trepartiblock, och endast i undantagsfall tilldelas en
+  enskild färg. Winthers färgblockschweizer är det första schweizersystem som åstadkommer perfekt färgbalans i
+  turneringar med ett jämnt antal ronder. För första gången i schackets historia kan sex-, åtta- och
+  tiorondersturneringar arrangeras så att varje spelare erhåller exakt lika många vita som svarta partier. I
+  turneringar med ett udda antal ronder begränsas färgobalansen till &plusmn;1 för varje spelare.<br>
   <br>
   <span class="bigger">Slutsats</span><br>
   <br>
