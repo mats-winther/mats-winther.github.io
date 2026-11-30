@@ -1508,18 +1508,22 @@ function determineColors(pA, pB) {
   const recentA = lastTwoColours(pA);
   const recentB = lastTwoColours(pB);
 
-  function colourCost(white, black, recentWhite, recentBlack) {
+function colourCost(white, black, recentWhite, recentBlack) {
     const whiteImbalance = Math.abs(white.whites - white.blacks + 1);
     const blackImbalance = Math.abs(black.whites - black.blacks - 1);
 
-    // Compare lexicographically, not by a weighted sum:
-    // 1. Fewest players receiving a third (or further) identical colour.
-    // 2. Fewest players exceeding the preferred imbalance of 2.
-    // 3. Smallest combined absolute imbalance.
+    // Compare lexicographically:
+    // 1. Fewest players exceeding ±2 (never create ±3 if avoidable).
+    // 2. Fewest players exceeding ±1 (minimize players reaching ±2).
+    // 3. Smallest sum of squared imbalances (prefer (1,1) over (2,0) and (3,1) over (4,0)).
+    // 4. Fewest players receiving a third (or further) identical colour.
+    // 5. Fewest players repeating their previous colour (free alternation on ties).
     return [
-      Number(recentWhite === "WW") + Number(recentBlack === "BB"),
       Number(whiteImbalance > 2) + Number(blackImbalance > 2),
-      whiteImbalance + blackImbalance
+      Number(whiteImbalance > 1) + Number(blackImbalance > 1),
+      whiteImbalance * whiteImbalance + blackImbalance * blackImbalance,
+      Number(recentWhite === "WW") + Number(recentBlack === "BB"),
+      Number(recentWhite[0] === "W") + Number(recentBlack[0] === "B")
     ];
   }
 
