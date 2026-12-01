@@ -168,12 +168,12 @@
     <div class="rules-box">
       <h3>Pairing System: Winther Block-Colour Swiss</h3>
 <p>
-Winther Block-Colour Swiss is based on the premise that double and triple colour sequences are advantageous rather than detrimental to players. Accordingly, the algorithm preferentially assigns colours in blocks of two. When this is not possible, it uses blocks of three, and only as a last resort assigns a single colour. It is the first Swiss pairing system to achieve perfect colour balance in tournaments with an even number of rounds. In tournaments with an odd number of rounds, colour imbalance is restricted to ±1 for every player.
+Winther Block-Colour Swiss is based on the premise that double colour sequences are advantageous rather than detrimental to players. Accordingly, the algorithm preferentially assigns colours in blocks of two. When this is not possible, it falls back to single colours first—maximizing the number of two-round blocks and avoiding triple colours—and uses blocks of three only as a last resort. It is the first Swiss pairing system to achieve perfect colour balance in tournaments with an even number of rounds. In tournaments with an odd number of rounds, colour imbalance is restricted to ±1 for every player.
 </p>
       <ul>
         <li><strong>Round 1:</strong> With fewer than 16 players, the top half of the seed list is paired against the bottom half in seeding order (Seed #1 White, Seed #2 Black… in the top half, and opposite in the bottom half). With 16 or more players, the field is partitioned by rating into three groups—A (top), B, and C (bottom)—where A and B have equal even sizes and C is largest or equally large; Group A meets Group B while Group C is paired separately, with alternating colours down Group A and opposite in the rest. With an odd number of players, the lowest-seeded player receives a bye.</li>
         <li><strong>Round 2+:</strong> Players are ordered by descending score, the selected tie-break (WNT or Buchholz/S-B), and initial seeding. Pairings are solved top-down with a general-graph matching check (Edmonds Blossom) so valid pairings are found reliably without deadlocks.</li>
-        <li><strong>Colour Blocks &amp; Balance:</strong> Colours are assigned in consecutive blocks of preferably <strong>2 rounds</strong>, secondly <strong>3 rounds</strong>, falling back to <strong>1-round</strong> blocks only when necessary. Using look-ahead over the remaining rounds, the engine maintains overall colour balance so the final difference between White and Black games does not exceed 1 whenever possible, while keeping score-group integrity as the top soft priority.</li>
+        <li><strong>Colour Blocks &amp; Balance:</strong> Colours are assigned in consecutive blocks of preferably <strong>2 rounds</strong>, falling back to <strong>1-round</strong> blocks first, and using <strong>3-round</strong> blocks only as a last resort. Using look-ahead over the remaining rounds, the engine maintains overall colour balance so the final difference between White and Black games does not exceed 1 whenever possible, while keeping score-group integrity as the top soft priority.</li>
         <li><strong>Hard Rules:</strong> Repeated opponents and double byes are strictly forbidden. Byes and forfeits add no played colour and do not break an active colour block.</li>
         <li><strong>Randomization:</strong> If selected, players are shuffled separately inside their rating groups before numbering (top/bottom halves for fewer than 16 players; Groups A, B, and C for 16+ players). With an odd field, the Round 1 bye is drawn at random from the bottom group.</li>
         <li><strong>Forfeit &amp; Withdrawal:</strong> When a player is withdrawn, their scheduled opponent is automatically awarded a point (w.o.). If a double forfeit (<code>0-0 (F)</code>) has been recorded and both players are subsequently withdrawn, neither player is awarded a point.</li>
@@ -1133,9 +1133,9 @@ function generateRound1() {
 // BLOCK-COLOR EVALUATION & EXACT REMAINING-ROUNDS LOOK-AHEAD
 // ============================================================================
 
-const COST_TRIPLE = 10;             // Second preference: 3-round block
-const COST_SINGLE_FINAL = 500;      // Fallback: 1-round block in the final round
-const COST_SINGLE_INTERIOR = 700;   // Fallback: 1-round block before the final round
+const COST_SINGLE_FINAL = 10;       // First fallback: 1-round block in the final round
+const COST_SINGLE_INTERIOR = 12;    // First fallback: 1-round block before the final round
+const COST_TRIPLE = 500;            // Last resort: 3-round block
 const COST_IMBALANCE = 50000;       // Final |W - B| > 1 (scales quadratically)
 const COST_FOUR = 50000000;         // 4+ consecutive games of the same color
 
@@ -1222,14 +1222,15 @@ function evalPlayerColor(stats, color, remAfter) {
   const withoutFour = dpCost % COST_FOUR;
   const balUnits = Math.floor(withoutFour / COST_IMBALANCE);
   const withoutBal = withoutFour % COST_IMBALANCE;
-  const hasSingle = withoutBal >= COST_SINGLE_FINAL ? 1 : 0;
+  const hasTriple = withoutBal >= COST_TRIPLE ? 1 : 0;
 
   return {
     dpCost,
     balUnits,
-    hasSingle,
+    hasTriple,
     immediateRun: newRun,
     immediateRun3: Number(newRun === 3),
+    immediateSingle: Number(prevSign !== 0 && sign !== prevSign && stats.runLen === 1),
     immediateAbsDiff: Math.abs(newDiff)
   };
 }
@@ -1252,10 +1253,11 @@ function assessBlockPairing(p1, p2, metaById, remAfter) {
       extraBal:
         Math.max(0, wEval.balUnits - wMeta.bestBalUnits) +
         Math.max(0, bEval.balUnits - bMeta.bestBalUnits),
-      extraSingle:
-        Math.max(0, wEval.hasSingle - wMeta.bestHasSingle) +
-        Math.max(0, bEval.hasSingle - bMeta.bestHasSingle),
+      extraTriple:
+        Math.max(0, wEval.hasTriple - wMeta.bestHasTriple) +
+        Math.max(0, bEval.hasTriple - bMeta.bestHasTriple),
       immediateRun3: wEval.immediateRun3 + bEval.immediateRun3,
+      immediateSingle: wEval.immediateSingle + bEval.immediateSingle,
       immediateAbsDiff: wEval.immediateAbsDiff + bEval.immediateAbsDiff
     };
   }
@@ -1268,6 +1270,7 @@ function assessBlockPairing(p1, p2, metaById, remAfter) {
     (opt1.maxRun > 3 || opt2.maxRun > 3 ? opt1.maxRun - opt2.maxRun : 0) ||
     opt1.dpCost - opt2.dpCost ||
     opt1.immediateRun3 - opt2.immediateRun3 ||
+    opt1.immediateSingle - opt2.immediateSingle ||
     opt1.immediateAbsDiff - opt2.immediateAbsDiff;
 
   if (cmp < 0) return opt1;
@@ -1488,7 +1491,7 @@ function pairSwissRound(activePlayers, roundNumber) {
       evalW,
       evalB,
       bestBalUnits: Math.min(evalW.balUnits, evalB.balUnits),
-      bestHasSingle: Math.min(evalW.hasSingle, evalB.hasSingle)
+      bestHasTriple: Math.min(evalW.hasTriple, evalB.hasTriple)
     });
   }
 
@@ -1543,18 +1546,19 @@ function pairSwissRound(activePlayers, roundNumber) {
       A.gap2 - B.gap2 ||
       A.dpCost - B.dpCost ||
       A.immediateRun3 - B.immediateRun3 ||
+      A.immediateSingle - B.immediateSingle ||
       A.immediateAbsDiff - B.immediateAbsDiff ||
       rank.get(aId) - rank.get(bId)
     );
   }
 
-  function buildGraph(maxAllowedRun, maxGap2, forbidExtraBal, forbidExtraSingle) {
+  function buildGraph(maxAllowedRun, maxGap2, forbidExtraBal, forbidExtraTriple) {
     const graph = new Map(orderedIds.map(id => [id, new Set()]));
     for (const { a, b, assessment } of edges) {
       if (assessment.maxRun > maxAllowedRun) continue;
       if (assessment.gap2 > maxGap2) continue;
       if (forbidExtraBal && assessment.extraBal > 0) continue;
-      if (forbidExtraSingle && assessment.extraSingle > 0) continue;
+      if (forbidExtraTriple && assessment.extraTriple > 0) continue;
 
       graph.get(a).add(b);
       graph.get(b).add(a);
@@ -1589,15 +1593,15 @@ function pairSwissRound(activePlayers, roundNumber) {
 
           if (baseWitness === null) continue;
 
-          // When pairing strictly within score groups, also prefer avoiding 1-round blocks.
-          const singleOptions = (forbidBal && maxGap2 === 0) ? [true, false] : [false];
+          // When pairing strictly within score groups, also prefer avoiding 3-round blocks.
+          const tripleOptions = (forbidBal && maxGap2 === 0) ? [true, false] : [false];
 
-          for (const forbidSingle of singleOptions) {
-            const graph = !forbidSingle
+          for (const forbidTriple of tripleOptions) {
+            const graph = !forbidTriple
               ? baseGraph
               : buildGraph(maxRun, maxGap2, forbidBal, true);
 
-            const witness = !forbidSingle
+            const witness = !forbidTriple
               ? baseWitness
               : perfectMatching(toPair, graph);
 
