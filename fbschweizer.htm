@@ -168,11 +168,11 @@
     <div class="rules-box">
       <h3>Lottningssystem: Winthers färgblockschweizer</h3>
       <p>
-        Winthers färgblockschweizer bygger på premissen att dubbla och trippla färgsekvenser är en fördel snarare än en nackdel för spelarna. Därför tilldelar algoritmen i första hand färger i tvåpartiblock. När detta inte är möjligt används trepartiblock, och endast som en sista utväg tilldelas en enstaka färg. Systemet är det första schweizersystem som uppnår perfekt färgbalans i turneringar med ett jämnt antal ronder. I turneringar med ett udda antal ronder begränsas färgobalansen till högst ±1 för varje spelare.
+        Winthers färgblockschweizer bygger på premissen att dubbla färgsekvenser är en fördel snarare än en nackdel för spelarna. Därför tilldelar algoritmen i första hand färger i tvåpartiblock. När detta inte är möjligt används enstaka färg, och endast som en sista utväg tilldelas ett trepartiblock. Systemet är det första schweizersystem som uppnår perfekt färgbalans i turneringar med ett jämnt antal ronder. I turneringar med ett udda antal ronder begränsas färgobalansen till högst ±1 för varje spelare.
       </p>
       <ul>
         <li><strong>Rond 1:</strong> Vid färre än 16 spelare paras den övre halvan av seedningslistan mot den undre halvan i seedningsordning (seed 1 får vit, seed 2 svart osv. i den övre halvan, och omvänt i den undre halvan). Vid 16 eller fler spelare delas fältet efter rating in i tre grupper: A (högst rankade), B och C (lägst rankade). Grupperna A och B ska vara lika stora och ha ett jämnt antal spelare, medan grupp C är lika stor som eller större än de övriga. Grupp A möter grupp B, medan grupp C lottas separat. Färgerna växlar nedåt genom grupp A och tilldelas omvänt i de övriga grupperna. Vid udda antal spelare får den lägst seedade spelaren frirond.</li>
-        <li><strong>Färgblock och balans:</strong> Färger tilldelas i sammanhängande block om helst <strong>2 ronder</strong>, i andra hand <strong>3 ronder</strong>, och faller tillbaka på <strong>1-rondsblock</strong> endast när det är nödvändigt. Med hjälp av framförhållning över återstående ronder upprätthåller lottningsmotorn den totala färgbalansen så att den slutliga skillnaden mellan vita och svarta partier inte överstiger 1 när det är möjligt, samtidigt som poänggruppens integritet hålls som högsta mjuka prioritet.</li>
+        <li><strong>Färgblock och balans:</strong> Färger tilldelas i sammanhängande block om helst <strong>2 ronder</strong>, i andra hand <strong>1-rondsblock</strong>, och faller tillbaka på <strong>3 ronder</strong> endast när det är nödvändigt. Med hjälp av framförhållning över återstående ronder upprätthåller lottningsmotorn den totala färgbalansen så att den slutliga skillnaden mellan vita och svarta partier inte överstiger 1 när det är möjligt, samtidigt som poänggruppens integritet hålls som högsta mjuka prioritet.</li>
         <li><strong>Hårda regler:</strong> Upprepade motståndare och dubbla frironder är strängt förbjudna. Frironder och walkover tillför ingen spelad färg och bryter inte ett aktivt färgblock.</li>
         <li><strong>Randomisering:</strong> Om detta väljs blandas spelarna separat inom sina ratinggrupper före numrering (övre/undre halvan vid färre än 16 spelare; grupp A, B och C vid 16+ spelare). Vid udda antal spelare lottas frironden i rond 1 slumpmässigt från den nedersta gruppen.</li>
         <li><strong>Förlust på walkover och strykning:</strong> När en spelare stryks tilldelas dennes planerade motståndare automatiskt en poäng (w.o.). Om en dubbel walkover (<code>0-0 (F)</code>) har registrerats och båda spelarna därefter stryks, tilldelas ingen av spelarna någon poäng.</li>
@@ -1132,9 +1132,9 @@ function generateRound1() {
 // BLOCK-COLOR EVALUATION & EXACT REMAINING-ROUNDS LOOK-AHEAD
 // ============================================================================
 
-const COST_TRIPLE = 10;             // Second preference: 3-round block
-const COST_SINGLE_FINAL = 500;      // Fallback: 1-round block in the final round
-const COST_SINGLE_INTERIOR = 700;   // Fallback: 1-round block before the final round
+const COST_SINGLE_FINAL = 10;       // First fallback: 1-round block in the final round
+const COST_SINGLE_INTERIOR = 12;    // First fallback: 1-round block before the final round
+const COST_TRIPLE = 500;            // Last resort: 3-round block
 const COST_IMBALANCE = 50000;       // Final |W - B| > 1 (scales quadratically)
 const COST_FOUR = 50000000;         // 4+ consecutive games of the same color
 
@@ -1143,6 +1143,7 @@ const dpCache = new Map();
 function closeBlockCost(runLen, isFinal) {
   if (runLen === 1) return isFinal ? COST_SINGLE_FINAL : COST_SINGLE_INTERIOR;
   if (runLen === 3) return COST_TRIPLE;
+  // runLen === 0 or 2 costs 0; runLen >= 4 was already penalized when formed.
   return 0;
 }
 
@@ -1220,14 +1221,15 @@ function evalPlayerColor(stats, color, remAfter) {
   const withoutFour = dpCost % COST_FOUR;
   const balUnits = Math.floor(withoutFour / COST_IMBALANCE);
   const withoutBal = withoutFour % COST_IMBALANCE;
-  const hasSingle = withoutBal >= COST_SINGLE_FINAL ? 1 : 0;
+  const hasTriple = withoutBal >= COST_TRIPLE ? 1 : 0;
 
   return {
     dpCost,
     balUnits,
-    hasSingle,
+    hasTriple,
     immediateRun: newRun,
     immediateRun3: Number(newRun === 3),
+    immediateSingle: Number(prevSign !== 0 && sign !== prevSign && stats.runLen === 1),
     immediateAbsDiff: Math.abs(newDiff)
   };
 }
@@ -1250,10 +1252,11 @@ function assessBlockPairing(p1, p2, metaById, remAfter) {
       extraBal:
         Math.max(0, wEval.balUnits - wMeta.bestBalUnits) +
         Math.max(0, bEval.balUnits - bMeta.bestBalUnits),
-      extraSingle:
-        Math.max(0, wEval.hasSingle - wMeta.bestHasSingle) +
-        Math.max(0, bEval.hasSingle - bMeta.bestHasSingle),
+      extraTriple:
+        Math.max(0, wEval.hasTriple - wMeta.bestHasTriple) +
+        Math.max(0, bEval.hasTriple - bMeta.bestHasTriple),
       immediateRun3: wEval.immediateRun3 + bEval.immediateRun3,
+      immediateSingle: wEval.immediateSingle + bEval.immediateSingle,
       immediateAbsDiff: wEval.immediateAbsDiff + bEval.immediateAbsDiff
     };
   }
@@ -1266,6 +1269,7 @@ function assessBlockPairing(p1, p2, metaById, remAfter) {
     (opt1.maxRun > 3 || opt2.maxRun > 3 ? opt1.maxRun - opt2.maxRun : 0) ||
     opt1.dpCost - opt2.dpCost ||
     opt1.immediateRun3 - opt2.immediateRun3 ||
+    opt1.immediateSingle - opt2.immediateSingle ||
     opt1.immediateAbsDiff - opt2.immediateAbsDiff;
 
   if (cmp < 0) return opt1;
@@ -1483,7 +1487,7 @@ function pairSwissRound(activePlayers, roundNumber) {
       evalW,
       evalB,
       bestBalUnits: Math.min(evalW.balUnits, evalB.balUnits),
-      bestHasSingle: Math.min(evalW.hasSingle, evalB.hasSingle)
+      bestHasTriple: Math.min(evalW.hasTriple, evalB.hasTriple)
     });
   }
 
@@ -1534,18 +1538,19 @@ function pairSwissRound(activePlayers, roundNumber) {
       A.gap2 - B.gap2 ||
       A.dpCost - B.dpCost ||
       A.immediateRun3 - B.immediateRun3 ||
+      A.immediateSingle - B.immediateSingle ||
       A.immediateAbsDiff - B.immediateAbsDiff ||
       rank.get(aId) - rank.get(bId)
     );
   }
 
-  function buildGraph(maxAllowedRun, maxGap2, forbidExtraBal, forbidExtraSingle) {
+  function buildGraph(maxAllowedRun, maxGap2, forbidExtraBal, forbidExtraTriple) {
     const graph = new Map(orderedIds.map(id => [id, new Set()]));
     for (const { a, b, assessment } of edges) {
       if (assessment.maxRun > maxAllowedRun) continue;
       if (assessment.gap2 > maxGap2) continue;
       if (forbidExtraBal && assessment.extraBal > 0) continue;
-      if (forbidExtraSingle && assessment.extraSingle > 0) continue;
+      if (forbidExtraTriple && assessment.extraTriple > 0) continue;
 
       graph.get(a).add(b);
       graph.get(b).add(a);
@@ -1576,14 +1581,15 @@ function pairSwissRound(activePlayers, roundNumber) {
 
           if (baseWitness === null) continue;
 
-          const singleOptions = (forbidBal && maxGap2 === 0) ? [true, false] : [false];
+          // When pairing strictly within score groups, also prefer avoiding 3-round blocks.
+          const tripleOptions = (forbidBal && maxGap2 === 0) ? [true, false] : [false];
 
-          for (const forbidSingle of singleOptions) {
-            const graph = !forbidSingle
+          for (const forbidTriple of tripleOptions) {
+            const graph = !forbidTriple
               ? baseGraph
               : buildGraph(maxRun, maxGap2, forbidBal, true);
 
-            const witness = !forbidSingle
+            const witness = !forbidTriple
               ? baseWitness
               : perfectMatching(toPair, graph);
 
