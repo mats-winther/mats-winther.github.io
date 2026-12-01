@@ -32,15 +32,10 @@
   }
   textarea { resize: vertical; min-height: 160px; font-family: monospace; }
   .radio-group { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
-  .checkbox-group { display: flex; align-items: center; gap: 8px; font-size: 14px; }
   .radio-group .radio-item { font-weight: 600; font-size: 14px; margin-bottom: 6px; }
 
   .radio-group input[type="radio"] {
     vertical-align: -0.4mm;
-  }
-  .checkbox-group input[type="checkbox"] {
-    position: relative;
-    top: 0.4mm;
   }
 
   .rules-box {
@@ -158,23 +153,17 @@
       </div>
     </div>
 
-    <div style="margin-top: 16px;">
-      <label class="checkbox-group" style="cursor: pointer; user-select: none;">
-        <input type="checkbox" id="randomize-rating-groups" style="width: auto; margin: 0; cursor: pointer;">
-        <span>Randomisera spelare inom varje ratinggrupp separat</span>
-      </label>
-    </div>
-
     <div class="rules-box">
       <h3>Lottningssystem: Winthers färgblockschweizer</h3>
       <p>
-        Winthers färgblockschweizer bygger på premissen att dubbla färgsekvenser är en fördel snarare än en nackdel för spelarna. Därför tilldelar algoritmen i första hand färger i tvåpartiblock. När detta inte är möjligt används enstaka färg, och endast som en sista utväg tilldelas ett trepartiblock. Systemet är det första schweizersystem som uppnår perfekt färgbalans i turneringar med ett jämnt antal ronder. I turneringar med ett udda antal ronder begränsas färgobalansen till högst ±1 för varje spelare.
+        Winthers färgblockschweizer bygger på premissen att dubbla färgsekvenser är en fördel snarare än en nackdel för spelarna. Därför tilldelar algoritmen i första hand färger i tvåpartiblock. När detta inte är möjligt används enstaka färg i första hand – vilket maximerar antalet tvårondsblock och undviker trippla färger – och endast som en sista utväg tilldelas ett trepartiblock. Systemet är det första schweizersystem som uppnår perfekt färgbalans i turneringar med ett jämnt antal ronder. I turneringar med ett udda antal ronder begränsas färgobalansen till högst ±1 för varje spelare.
       </p>
       <ul>
-        <li><strong>Rond 1:</strong> Vid färre än 16 spelare paras den övre halvan av seedningslistan mot den undre halvan i seedningsordning (seed 1 får vit, seed 2 svart osv. i den övre halvan, och omvänt i den undre halvan). Vid 16 eller fler spelare delas fältet efter rating in i tre grupper: A (högst rankade), B och C (lägst rankade). Grupperna A och B ska vara lika stora och ha ett jämnt antal spelare, medan grupp C är lika stor som eller större än de övriga. Grupp A möter grupp B, medan grupp C lottas separat. Färgerna växlar nedåt genom grupp A och tilldelas omvänt i de övriga grupperna. Vid udda antal spelare får den lägst seedade spelaren frirond.</li>
-        <li><strong>Färgblock och balans:</strong> Färger tilldelas i sammanhängande block om helst <strong>2 ronder</strong>, i andra hand <strong>1-rondsblock</strong>, och faller tillbaka på <strong>3 ronder</strong> endast när det är nödvändigt. Med hjälp av framförhållning över återstående ronder upprätthåller lottningsmotorn den totala färgbalansen så att den slutliga skillnaden mellan vita och svarta partier inte överstiger 1 när det är möjligt, samtidigt som poänggruppens integritet hålls som högsta mjuka prioritet.</li>
+        <li><strong>Rond 1:</strong> Vid färre än 16 spelare paras den övre halvan av seedningslistan mot den undre halvan i seedningsordning (seed 1 får vit, seed 2 svart osv. i den övre halvan, och omvänt i den undre halvan). Vid 16 eller fler spelare delas fältet efter rating in i tre grupper: A (högst rankade), B och C (lägst rankade). Grupperna A och B ska vara lika stora och ha ett jämnt antal spelare, medan grupp C är lika stor som eller större än de övriga. Grupp A möter grupp B, medan grupp C lottas separat. Färgerna växlar nedåt genom grupp A och tilldelas omvänt i de övriga grupperna. Vid udda antal spelare blandas de 6 lägst seedade spelarna (eller den undre halvan vid färre än 11 spelare) före lottning så att frironden lottas slumpmässigt bland dem snarare än att alltid gå till den lägst seedade spelaren.</li>
+        <li><strong>Rond 2:</strong> Före lottning blandas grupp A och B tillsammans och grupp C blandas separat (vid färre än 16 spelare blandas hela fältet). Spelarna sorteras därefter efter fallande poäng – med den blandade ordningen bevarad vid lika poäng – och lottas uppifrån och ned över hela fältet.</li>
+        <li><strong>Rond 3+:</strong> Spelarna sorteras efter fallande poäng, valt särskiljningssystem (WNT eller Buchholz/S-B) samt ursprunglig seedning. Lottningen löses uppifrån och ned med en generell grafmatchningskontroll (Edmonds Blossom) så att giltiga lottningar hittas tillförlitligt utan låsningar.</li>
+        <li><strong>Färgblock och balans:</strong> Färger tilldelas i sammanhängande block om helst <strong>2 ronder</strong>, faller tillbaka på <strong>1-rondsblock</strong> i första hand, och använder <strong>3-rondsblock</strong> endast som en sista utväg. Med hjälp av framförhållning över återstående ronder upprätthåller lottningsmotorn den totala färgbalansen så att den slutliga skillnaden mellan vita och svarta partier inte överstiger 1 när det är möjligt, samtidigt som poänggruppens integritet hålls som högsta mjuka prioritet.</li>
         <li><strong>Hårda regler:</strong> Upprepade motståndare och dubbla frironder är strängt förbjudna. Frironder och walkover tillför ingen spelad färg och bryter inte ett aktivt färgblock.</li>
-        <li><strong>Randomisering:</strong> Om detta väljs blandas spelarna separat inom sina ratinggrupper före numrering (övre/undre halvan vid färre än 16 spelare; grupp A, B och C vid 16+ spelare). Vid udda antal spelare lottas frironden i rond 1 slumpmässigt från den nedersta gruppen.</li>
         <li><strong>Förlust på walkover och strykning:</strong> När en spelare stryks tilldelas dennes planerade motståndare automatiskt en poäng (w.o.). Om en dubbel walkover (<code>0-0 (F)</code>) har registrerats och båda spelarna därefter stryks, tilldelas ingen av spelarna någon poäng.</li>
         <li><strong>Autosparande och säkerhetskopior:</strong> Inställningar och turneringsdata sparas automatiskt och kontinuerligt i webbläsarens lagringsutrymme (<code>localStorage</code>). Spara JSON-säkerhetskopior regelbundet om du behöver återställa en tidigare rond.</li>
       </ul>
@@ -339,6 +328,83 @@ Pᵢ / N = motståndarens poängkvot (decimaltal mellan 0 och 1)</div>
 <script>
 "use strict";
 
+function scrambleTail(arr, count) {
+  const n = Math.min(count, arr.length);
+  if (n <= 1) return [...arr];
+  return [...arr.slice(0, arr.length - n), ...shuffleArray(arr.slice(arr.length - n))];
+}
+
+function generateRound1() {
+  const activePlayers = state.players.filter(p => !p.withdrawn);
+  const pairings = [];
+  let board = 1;
+
+  if (activePlayers.length >= 16) {
+    const k = getGroupABSize(activePlayers.length);
+    const groupA = activePlayers.slice(0, k);
+    const groupB = activePlayers.slice(k, 2 * k);
+    let groupC = activePlayers.slice(2 * k);
+
+    let byePlayer = null;
+    if (groupC.length % 2 !== 0) {
+      groupC = scrambleTail(groupC, Math.min(6, groupC.length));
+      byePlayer = groupC.pop();
+    }
+
+    // Group A meets Group B: alternating colours down Group A (W, B, W, B...), opposite in Group B
+    for (let i = 0; i < k; i++) {
+      const aGetsWhite = (i % 2 === 0);
+      const white = aGetsWhite ? groupA[i] : groupB[i];
+      const black = aGetsWhite ? groupB[i] : groupA[i];
+      pairings.push({ board: board++, white, black, result: '' });
+    }
+
+    // Group C is paired separately (top half vs bottom half), starting opposite to Group A
+    const cHalf = groupC.length / 2;
+    const cTop = groupC.slice(0, cHalf);
+    const cBottom = groupC.slice(cHalf, 2 * cHalf);
+
+    for (let i = 0; i < cHalf; i++) {
+      const cTopGetsWhite = (i % 2 !== 0);
+      const white = cTopGetsWhite ? cTop[i] : cBottom[i];
+      const black = cTopGetsWhite ? cBottom[i] : cTop[i];
+      pairings.push({ board: board++, white, black, result: '' });
+    }
+
+    if (byePlayer) {
+      pairings.push({ board: board++, white: byePlayer, black: null, result: '1-0 (Frirond)' });
+    }
+  } else {
+    let byePlayer = null;
+    let playersToPair = [...activePlayers];
+
+    if (playersToPair.length % 2 !== 0) {
+      const bottomSize = Math.ceil(playersToPair.length / 2);
+      playersToPair = scrambleTail(playersToPair, Math.min(6, bottomSize));
+      byePlayer = playersToPair.pop();
+    }
+
+    const m = playersToPair.length / 2;
+    const topHalf = playersToPair.slice(0, m);
+    const bottomHalf = playersToPair.slice(m, 2 * m);
+
+    // Alternating colours down the seed list:
+    // Top half: 1:W, 2:B, 3:W, 4:B...  Bottom half: opposite.
+    for (let i = 0; i < m; i++) {
+      const topGetsWhite = (i % 2 === 0);
+      const white = topGetsWhite ? topHalf[i] : bottomHalf[i];
+      const black = topGetsWhite ? bottomHalf[i] : topHalf[i];
+      pairings.push({ board: board++, white, black, result: '' });
+    }
+
+    if (byePlayer) {
+      pairings.push({ board: board++, white: byePlayer, black: null, result: '1-0 (Frirond)' });
+    }
+  }
+
+  state.rounds.push({ roundNum: 1, pairings });
+}
+
 function finishTournament() {
   state.finished = true;
   autosave();
@@ -383,11 +449,10 @@ function shuffleArray(arr) {
 
 let state = {
   name: '',
-  totalRounds: 8,
+  totalRounds: 6,
   currentRound: 0,
   finished: false,
   tieBreakSystem: 'wnt',
-  randomizeRatingGroups: false,
   players: [],
   rounds: []
 };
@@ -486,7 +551,6 @@ function loadTournamentObject(loaded) {
     });
 
     if (!loaded.tieBreakSystem) loaded.tieBreakSystem = 'wnt';
-    if (loaded.randomizeRatingGroups === undefined) loaded.randomizeRatingGroups = false;
 
     const pMap = new Map(loaded.players.map(p => [p.id, p]));
     loaded.rounds.forEach(r => {
@@ -505,9 +569,6 @@ function loadTournamentObject(loaded) {
     }
 
     state = loaded;
-
-    const randCheckbox = document.getElementById('randomize-rating-groups');
-    if (randCheckbox) randCheckbox.checked = !!state.randomizeRatingGroups;
 
     if (isFinished) {
       showFinalStandings();
@@ -866,41 +927,21 @@ function parsePlayers() {
       return a.originalIndex - b.originalIndex;
     });
 
-  const randomize = document.getElementById('randomize-rating-groups')?.checked;
-  let orderedPlayers = players;
-
-  if (randomize && players.length >= 4) {
-    if (players.length >= 16) {
-      const k = getGroupABSize(players.length);
-      const groupA = shuffleArray(players.slice(0, k));
-      const groupB = shuffleArray(players.slice(k, 2 * k));
-      const groupC = shuffleArray(players.slice(2 * k));
-      orderedPlayers = [...groupA, ...groupB, ...groupC];
-    } else {
-      const isOdd = players.length % 2 !== 0;
-      const m = (isOdd ? players.length - 1 : players.length) / 2;
-      const topHalf = shuffleArray(players.slice(0, m));
-      // If odd, the extra player is included in the bottom half before shuffling
-      const bottomHalf = shuffleArray(players.slice(m));
-      orderedPlayers = [...topHalf, ...bottomHalf];
-    }
-  }
-
-  return orderedPlayers.map((p, i) => ({
-    id: i + 1,
-    seed: i + 1,
-    name: p.name,
-    title: p.title || '',
-    club: p.club || '',
-    rating: Number.isFinite(p.rating) ? p.rating : null,
-    score: 0,
-    buchholz: 0,
-    sonneborn: 0,
-    wnt: 0,
-    opponents: [],
-    history: [],
-    withdrawn: false
-  }));
+ return players.map((p, i) => ({
+  id: i + 1,
+  seed: i + 1,
+  name: p.name,
+  title: p.title || '',
+  club: p.club || '',
+  rating: Number.isFinite(p.rating) ? p.rating : null,
+  score: 0,
+  buchholz: 0,
+  sonneborn: 0,
+  wnt: 0,
+  opponents: [],
+  history: [],
+  withdrawn: false
+ }));
 }
 
 // ============================================================================
@@ -935,7 +976,6 @@ function startTournament() {
 
   state.totalRounds = rounds;
   state.tieBreakSystem = document.querySelector('input[name="tiebreak"]:checked').value;
-  state.randomizeRatingGroups = document.getElementById('randomize-rating-groups').checked;
   state.players = parsed;
   state.rounds = [];
   state.currentRound = 1;
@@ -992,7 +1032,6 @@ function simulateTournament() {
 
   state.totalRounds = rounds;
   state.tieBreakSystem = document.querySelector('input[name="tiebreak"]:checked').value;
-  state.randomizeRatingGroups = document.getElementById('randomize-rating-groups').checked;
   state.players = parsed;
   state.rounds = [];
   state.currentRound = 1;
@@ -1058,74 +1097,6 @@ function simulateTournament() {
   }
 
   finishTournament();
-}
-
-function generateRound1() {
-  const activePlayers = state.players.filter(p => !p.withdrawn);
-  const pairings = [];
-  let board = 1;
-
-  if (activePlayers.length >= 16) {
-    const k = getGroupABSize(activePlayers.length);
-    const groupA = activePlayers.slice(0, k);
-    const groupB = activePlayers.slice(k, 2 * k);
-    const groupC = activePlayers.slice(2 * k);
-
-    let byePlayer = null;
-    if (groupC.length % 2 !== 0) {
-      byePlayer = groupC.pop();
-    }
-
-    // Group A meets Group B: alternating colours down Group A (W, B, W, B...), opposite in Group B
-    for (let i = 0; i < k; i++) {
-      const aGetsWhite = (i % 2 === 0);
-      const white = aGetsWhite ? groupA[i] : groupB[i];
-      const black = aGetsWhite ? groupB[i] : groupA[i];
-      pairings.push({ board: board++, white, black, result: '' });
-    }
-
-    // Group C is paired separately (top half vs bottom half), starting opposite to Group A
-    const cHalf = groupC.length / 2;
-    const cTop = groupC.slice(0, cHalf);
-    const cBottom = groupC.slice(cHalf, 2 * cHalf);
-
-    for (let i = 0; i < cHalf; i++) {
-      const cTopGetsWhite = (i % 2 !== 0);
-      const white = cTopGetsWhite ? cTop[i] : cBottom[i];
-      const black = cTopGetsWhite ? cBottom[i] : cTop[i];
-      pairings.push({ board: board++, white, black, result: '' });
-    }
-
-    if (byePlayer) {
-      pairings.push({ board: board++, white: byePlayer, black: null, result: '1-0 (Frirond)' });
-    }
-  } else {
-    let byePlayer = null;
-    const playersToPair = [...activePlayers];
-
-    if (playersToPair.length % 2 !== 0) {
-      byePlayer = playersToPair.pop();
-    }
-
-    const m = playersToPair.length / 2;
-    const topHalf = playersToPair.slice(0, m);
-    const bottomHalf = playersToPair.slice(m, 2 * m);
-
-    // Alternating colours down the seed list:
-    // Top half: 1:W, 2:B, 3:W, 4:B...  Bottom half: opposite.
-    for (let i = 0; i < m; i++) {
-      const topGetsWhite = (i % 2 === 0);
-      const white = topGetsWhite ? topHalf[i] : bottomHalf[i];
-      const black = topGetsWhite ? bottomHalf[i] : topHalf[i];
-      pairings.push({ board: board++, white, black, result: '' });
-    }
-
-    if (byePlayer) {
-      pairings.push({ board: board++, white: byePlayer, black: null, result: '1-0 (Frirond)' });
-    }
-  }
-
-  state.rounds.push({ roundNum: 1, pairings });
 }
 
 // ============================================================================
@@ -1402,6 +1373,7 @@ function perfectMatching(ids, allowed, initialMateMap = null) {
     if (mate[root] !== -1) continue;
 
     let vertex = findAugmentingPath(root);
+    // In a perfect matching, any exposed vertex without an augmenting path means failure.
     if (vertex === -1) return null;
 
     while (vertex !== -1) {
@@ -1443,6 +1415,7 @@ function topDownMatching(orderedIds, allowed, compareCandidates, initialWitness 
         nextWitness.delete(first);
         nextWitness.delete(second);
       } else {
+        // Only the old mates of `first` and `second` are exposed -> 1 augmenting path check!
         nextWitness = perfectMatching(next, allowed, witness);
       }
 
@@ -1466,9 +1439,27 @@ function topDownMatching(orderedIds, allowed, compareCandidates, initialWitness 
 // ============================================================================
 
 function pairSwissRound(activePlayers, roundNumber) {
-  const orderedPlayers = activePlayers
-    .filter(p => !p.withdrawn)
-    .sort(compareStandings);
+  const eligible = activePlayers.filter(p => !p.withdrawn);
+  let orderedPlayers;
+
+  if (roundNumber === 2) {
+    const totalInitial = state.players.length;
+    let scrambled;
+
+    if (totalInitial >= 16) {
+      const abCutoff = 2 * getGroupABSize(totalInitial);
+      const poolAB = shuffleArray(eligible.filter(p => p.seed <= abCutoff));
+      const poolC = shuffleArray(eligible.filter(p => p.seed > abCutoff));
+      scrambled = [...poolAB, ...poolC];
+    } else {
+      scrambled = shuffleArray(eligible);
+    }
+
+    // Stable sort by score descending preserves the scrambled order within each score group
+    orderedPlayers = scrambled.sort((a, b) => b.score - a.score);
+  } else {
+    orderedPlayers = eligible.sort(compareStandings);
+  }
 
   if (orderedPlayers.length === 0) return [];
 
@@ -1477,6 +1468,7 @@ function pairSwissRound(activePlayers, roundNumber) {
   const rank = new Map(orderedIds.map((id, idx) => [id, idx]));
   const remAfter = Math.max(0, state.totalRounds - roundNumber);
 
+  // Precompute per-player color stats & DP evaluations
   const metaById = new Map();
   for (const p of orderedPlayers) {
     const stats = getColorStats(p);
@@ -1491,6 +1483,7 @@ function pairSwissRound(activePlayers, roundNumber) {
     });
   }
 
+  // Precompute all rematch-free edges and their block-color assessments
   const assessments = new Map(orderedIds.map(id => [id, new Map()]));
   const edges = [];
   let highestPossibleRun = 3;
@@ -1501,6 +1494,7 @@ function pairSwissRound(activePlayers, roundNumber) {
 
     for (let j = i + 1; j < orderedPlayers.length; j++) {
       const p2 = orderedPlayers[j];
+      // Hard rule: repeated opponents are strictly forbidden
       if (oppSet1.has(p2.id) || (p2.opponents || []).includes(p1.id)) continue;
 
       const colorEval = assessBlockPairing(p1, p2, metaById, remAfter);
@@ -1519,6 +1513,8 @@ function pairSwissRound(activePlayers, roundNumber) {
     }
   }
 
+  // Hard rule: double byes are strictly forbidden.
+  // Eligible bye candidates are checked from the bottom of the standings upward.
   const hadBye = p => (p.history || []).some(h => h.opponent === null);
   let byeCandidates = [null];
 
@@ -1558,7 +1554,10 @@ function pairSwissRound(activePlayers, roundNumber) {
     return graph;
   }
 
+// Prefer max consecutive run <= 3 (2-blocks & 3-blocks); relax only if forced.
   for (let maxRun = 3; maxRun <= highestPossibleRun; maxRun++) {
+    // First forbid any final colour imbalance (|W - B| > 1);
+    // only accept imbalance as a fallback if no balanced matching exists.
     for (const forbidBal of [true, false]) {
       const fullGraph = buildGraph(maxRun, Infinity, forbidBal, false);
 
@@ -1570,6 +1569,7 @@ function pairSwissRound(activePlayers, roundNumber) {
         const fullWitness = perfectMatching(toPair, fullGraph);
         if (fullWitness === null) continue;
 
+        // Within the balance tier, keep score-group integrity as tight as possible.
         for (const maxGap2 of [0, 1, 2, 3, 4, Infinity]) {
           const baseGraph = maxGap2 === Infinity
             ? fullGraph
