@@ -160,7 +160,7 @@ The Block-Colour Swiss is based on the premise that double colour sequences are 
 </p>
       <ul>
 <li><strong>Round 1:</strong> With fewer than 16 players, the top half of the seed list is paired against the bottom half in seeding order (Seed #1 White, Seed #2 Black… in the top half, and opposite in the bottom half). With 16 or more players, the field is partitioned by rating into three groups—A (top), B, and C (bottom)—where A and B have equal even sizes and C is largest or equally large; Group A meets Group B while Group C is paired separately, with alternating colours down Group A and opposite in the rest. With an odd number of players, the lowest 6 players (or the bottom half when fewer than 11 players) are scrambled before pairing so the bye is drawn at random among them rather than always going to the lowest seed.</li>
-        <li><strong>Round 2:</strong> Before pairing, Groups A and B are scrambled together and Group C is scrambled separately (with fewer than 16 players, the whole field is scrambled). Players are then ordered by descending score—preserving the scrambled order on ties—and paired top-down across the entire field.</li>
+        <li><strong>Round 2:</strong> Before pairing, Groups A and B are shuffled together, while Group C is shuffled separately (with fewer than 16 players, the entire field is shuffled). Players are then ordered by descending score, preserving the shuffled order among tied players, and paired top-down, first in A&nbsp;+ B and then separately in Group C.</li>
         <li><strong>Round 3+:</strong> Players are ordered by descending score, the selected tie-break (WNT or Buchholz/S-B), and initial seeding. Pairings are solved top-down with a general-graph matching check (Edmonds Blossom) so valid pairings are found reliably without deadlocks.</li>
         <li><strong>Colour Blocks &amp; Balance:</strong> Colours are assigned in consecutive blocks of preferably <strong>2 rounds</strong>, falling back to <strong>1-round</strong> blocks first, and using <strong>3-round</strong> blocks only as a last resort. Using look-ahead over the remaining rounds, the engine maintains overall colour balance so the final difference between White and Black games does not exceed 1 whenever possible, while keeping score-group integrity as the top soft priority.</li>
         <li><strong>Hard Rules:</strong> Repeated opponents and double byes are strictly forbidden. Byes and forfeits add no played colour and do not break an active colour block.</li>
@@ -1440,27 +1440,48 @@ function topDownMatching(orderedIds, allowed, compareCandidates, initialWitness 
 
 function pairSwissRound(activePlayers, roundNumber) {
   const eligible = activePlayers.filter(p => !p.withdrawn);
-  let orderedPlayers;
+  if (eligible.length === 0) return [];
 
   if (roundNumber === 2) {
     const totalInitial = state.players.length;
-    let scrambled;
 
     if (totalInitial >= 16) {
       const abCutoff = 2 * getGroupABSize(totalInitial);
-      const poolAB = shuffleArray(eligible.filter(p => p.seed <= abCutoff));
-      const poolC = shuffleArray(eligible.filter(p => p.seed > abCutoff));
-      scrambled = [...poolAB, ...poolC];
-    } else {
-      scrambled = shuffleArray(eligible);
+      const poolAB = shuffleArray(eligible.filter(p => p.seed <= abCutoff))
+        .sort((a, b) => b.score - a.score);
+      const poolCRaw = eligible.filter(p => p.seed > abCutoff);
+
+      // If a Round 1 withdrawal left A∪B with an odd number of players,
+      // move the lowest-placed player from A∪B into C so A∪B stays even
+      // and any bye is always drawn from C.
+      if (poolAB.length % 2 !== 0) {
+        poolCRaw.push(poolAB.pop());
+      }
+
+      const poolC = shuffleArray(poolCRaw).sort((a, b) => b.score - a.score);
+
+      const pairingsAB = pairPool(poolAB, roundNumber);
+      const pairingsC = pairPool(poolC, roundNumber);
+
+      if (pairingsAB !== null && pairingsC !== null) {
+        const combined = [...pairingsAB, ...pairingsC];
+        combined.forEach((pair, idx) => { pair.board = idx + 1; });
+        return combined;
+      }
+
+      // Fallback to full-field pairing if either separate pool cannot be paired
+      return pairPool([...poolAB, ...poolC].sort((a, b) => b.score - a.score), roundNumber);
     }
 
-    // Stable sort by score descending preserves the scrambled order within each score group
-    orderedPlayers = scrambled.sort((a, b) => b.score - a.score);
-  } else {
-    orderedPlayers = eligible.sort(compareStandings);
+    const orderedAll = shuffleArray(eligible).sort((a, b) => b.score - a.score);
+    return pairPool(orderedAll, roundNumber);
   }
 
+  const orderedPlayers = eligible.sort(compareStandings);
+  return pairPool(orderedPlayers, roundNumber);
+}
+
+function pairPool(orderedPlayers, roundNumber) {
   if (orderedPlayers.length === 0) return [];
 
   const orderedIds = orderedPlayers.map(p => p.id);
