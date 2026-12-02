@@ -1,0 +1,5711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description"
+      content="Winther Swiss Tournament Handler: Block-Colour Swiss pairing with Global Weighted Blossom, soft S1/S2 geometry, and disruption rotation.">
+<meta name="author" content="Mats Winther">
+<meta name="keywords" content="free, pairing program, tournament handler, chess, Winther Swiss, block-colour, web-based">
+<title>Winther Swiss Tournament Handler</title>
+
+<style>
+:root {
+  --primary:#1e3a8a;
+  --primary-hover:#172554;
+  --accent:#2563eb;
+  --accent-light:#3b82f6;
+  --bg:#f8fafc;
+  --card:#ffffff;
+  --text:#1e293b;
+  --muted:#64748b;
+  --border:#cbd5e1;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+  line-height:1.5;
+}
+header {
+  background:var(--primary);
+  color:white;
+  padding:1rem 1.5rem;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:1rem;
+}
+h1 { font-size:1.35rem; margin:0; }
+h2 { font-size:1.15rem; margin:0 0 1rem; }
+h3 { font-size:1rem; margin:.2rem 0 .7rem; }
+p { margin:.6rem 0; }
+.subtitle { color:#bfdbfe; font-size:.83rem; }
+main {
+  max-width:1280px;
+  margin:1rem auto;
+  padding:0 1rem 3rem;
+}
+.card {
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:1rem;
+  margin:1rem 0;
+}
+.row {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:.6rem;
+}
+.between { justify-content:space-between; }
+.grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(145px,1fr));
+  gap:.65rem;
+}
+label {
+  display:block;
+  font-size:.82rem;
+  font-weight:600;
+}
+input,select,textarea,button { font:inherit; }
+input:not([type="radio"]),select,textarea {
+  width:100%;
+  margin-top:.2rem;
+  padding:.35rem .5rem;
+  border:1px solid var(--border);
+  border-radius:5px;
+  background:white;
+  color:var(--text);
+  font-size:.88rem;
+}
+textarea {
+  min-height:200px;
+  font-family:monospace;
+}
+input:disabled,select:disabled { background:#edf2f7; }
+button {
+  border:1px solid var(--border);
+  border-radius:5px;
+  padding:.48rem .75rem;
+  cursor:pointer;
+  background:#edf2f7;
+  color:var(--text);
+}
+
+code {
+  font-size: 0.9rem;
+  font-family: "Courier New", monospace;
+}
+
+button.primary {
+  background:var(--accent);
+  color:white;
+  border-color:var(--accent);
+}
+button.primary:hover:not(:disabled) {
+  background:var(--primary);
+}
+button.success {
+  background:#15803d;
+  color:white;
+  border-color:#15803d;
+}
+button.danger {
+  background:#b91c1c;
+  color:white;
+  border-color:#b91c1c;
+}
+button:disabled {
+  opacity:.5;
+  cursor:not-allowed;
+}
+button.small {
+  font-size:.77rem;
+  padding:.25rem .45rem;
+}
+.radio-group {
+  display:flex;
+  flex-wrap:wrap;
+  gap:1.1rem;
+  align-items:center;
+  margin-top:.35rem;
+}
+.radio-option {
+  display:inline-flex;
+  align-items:center;
+  gap:.35rem;
+  font-size:.86rem;
+  font-weight:600;
+  cursor:pointer;
+}
+.radio-option input[type="radio"] {
+  width:auto;
+  margin:0;
+  cursor:pointer;
+}
+.tabs {
+  display:flex;
+  gap:.35rem;
+  overflow:auto;
+  border-bottom:2px solid var(--border);
+  padding-bottom:.5rem;
+}
+.tabs button { white-space:nowrap; }
+.tabs button.active {
+  background:var(--primary);
+  color:white;
+}
+.tab { display:none; }
+.tab.active { display:block; }
+.notice {
+  padding:.75rem 1rem;
+  border-radius:6px;
+  border:1px solid #bfdbfe;
+  background:#eff6ff;
+  margin:1rem 0;
+  white-space:pre-wrap;
+}
+.notice.warning {
+  background:#fffbeb;
+  border-color:#fcd34d;
+  color:#854d0e;
+}
+.notice.error {
+  background:#fff1f2;
+  border-color:#fda4af;
+  color:#9f1239;
+}
+.notice.success {
+  background:#f0fdf4;
+  border-color:#86efac;
+  color:#166534;
+}
+.muted {
+  color:var(--muted);
+  font-size:.84rem;
+}
+.table-wrap { overflow:auto; }
+table {
+  width:100%;
+  border-collapse:collapse;
+  font-size:.87rem;
+}
+th,td {
+  padding:.55rem .65rem;
+  border-bottom:1px solid var(--border);
+  text-align:left;
+}
+th { background:#f1f5f9; }
+.center { text-align:center; }
+.mono {
+  font-family:monospace;
+  letter-spacing:0px;
+}
+.badge {
+  display:inline-block;
+  border:1px solid var(--border);
+  border-radius:4px;
+  padding:.1rem .35rem;
+  font-size:.75rem;
+}
+.badge.white { background:white; color:#111; }
+.badge.black { background:#111; color:white; }
+.badge.bye { background:#fef3c7; }
+.result { min-width:145px; }
+.print-result,.print-only { display:none; }
+details { margin-top:.7rem; }
+pre {
+  overflow:auto;
+  font-size:.78rem;
+  background:#f8fafc;
+  border:1px solid var(--border);
+  padding:.7rem;
+}
+dialog {
+  border:1px solid var(--border);
+  border-radius:8px;
+  width:min(740px,92vw);
+  max-height:88vh;
+  overflow:auto;
+  padding:1.2rem;
+}
+dialog::backdrop { background:rgba(0,0,0,.45); }
+
+#trfDialog {
+  width:min(960px,95vw);
+}
+#trfDialog input,
+#trfDialog select {
+  margin-top:0;
+  padding:.32rem .45rem;
+}
+#trfDialog table th,
+#trfDialog table td {
+  padding:.4rem .45rem;
+}
+
+a { color:var(--accent); }
+#scoreTournamentName {
+  margin-bottom:.3rem;
+  font-size:1.4rem;
+  color:var(--primary);
+}
+#scoreTitle {
+  margin-top:0;
+  margin-bottom:1rem;
+  font-size:1.15rem;
+}
+.stats-bar {
+  margin-top:.85rem;
+  padding:.6rem .8rem;
+  background:#f8fafc;
+  border:1px solid var(--border);
+  border-radius:6px;
+  font-size:.83rem;
+  color:#334155;
+}
+.formula-box {
+  font-family:monospace;
+  background:#f1f5f9;
+  padding:.75rem;
+  border-radius:6px;
+  border:1px solid var(--border);
+  font-size:.86rem;
+  line-height:1.5;
+  margin:.75rem 0;
+  white-space:pre-wrap;
+  color:#0f172a;
+}
+
+@media print {
+  header, .tabs, .no-print, button, .result-select {
+    display:none !important;
+  }
+  body {
+    background:white;
+    color:black;
+    font-size:10pt;
+  }
+  main {
+    max-width:none;
+    margin:0;
+    padding:0;
+  }
+  .card {
+    border:none;
+    padding:0;
+    box-shadow:none;
+  }
+  .print-only { display:block !important; }
+  .print-result {
+    display:inline-block !important;
+    text-align:center;
+    width:100%;
+    font-weight:bold;
+    font-size:11pt;
+  }
+  th,td {
+    border:1px solid #444;
+    padding:5px 8px;
+  }
+  table {
+    font-size:9.5pt;
+    width:100%;
+  }
+  th {
+    background:#eee !important;
+    color:black;
+  }
+  .tab:not(.active) { display:none !important; }
+  details.audit { display:none !important; }
+  .notice {
+    border:1px solid #777;
+    background:white;
+    color:black;
+  }
+  body[data-tab="standings"] #printHeading {
+    display:none !important;
+  }
+  #scoreTournamentName { color:black; }
+}
+.small-note {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+</style>
+</head>
+
+<body data-tab="setup">
+
+<header>
+  <div>
+    <h1>Winther Swiss Tournament Handler</h1>
+    <div class="subtitle">
+      Block-Colour Swiss · Global Weighted Blossom · Soft S1/S2 · Disruption Rotation
+    </div>
+  </div>
+
+  <div class="row">
+    <button id="saveButton" onclick="saveTournament()">
+      Save tournament
+    </button>
+
+    <button id="openButton"
+            onclick="document.getElementById('tournamentFile').click()">
+      Open tournament
+    </button>
+
+    <button onclick="printPage()">Print</button>
+
+    <button onclick="window.open('https://ratings.fide.com/index.phtml', '_blank', 'noopener')">
+      FIDE rating list
+    </button>
+
+    <button onclick="const d = document.getElementById('aboutDialog'); d.showModal(); d.scrollTop = 0;">
+      About Winther Swiss
+    </button>
+  </div>
+</header>
+
+<input id="tournamentFile"
+       type="file"
+       accept=".json,.trf,.txt"
+       hidden
+       onchange="loadTournamentFile(event)">
+
+<main>
+  <div id="printHeading" class="print-only">
+    <h2 id="printTitle">Winther Swiss Tournament Handler</h2>
+    <p>Winther Swiss Tournament Handler</p>
+  </div>
+
+  <div id="message"
+       class="notice no-print"
+       role="status"
+       aria-live="polite">
+    Register players and review the tournament settings and TPN list.
+    Settings are saved automatically.
+  </div>
+
+  <nav class="tabs no-print">
+    <button id="tabButton-setup"
+            class="active"
+            onclick="showTab('setup')">
+      Settings &amp; registration
+    </button>
+
+    <button id="tabButton-pairings"
+            onclick="showTab('pairings')">
+      Round pairings
+    </button>
+
+    <button id="tabButton-standings"
+            onclick="showTab('standings')">
+      Score list
+    </button>
+
+    <button id="tabButton-history"
+            onclick="showTab('history')">
+      Round history
+    </button>
+    <button id="edit-trf-button" onclick="openTRFDialog()" style="display:none">
+      Complete/Edit TRF
+    </button>
+    <button id="save-trf-button" onclick="saveTRF()" style="display:none">
+      Save TRF-file
+    </button>
+  </nav>
+
+  <section id="setup" class="tab active">
+    <div class="card no-print">
+      <h2>Tournament settings</h2>
+
+      <div class="grid">
+        <label>
+          Tournament name
+          <input id="tName" value="Winther Swiss Open 2026">
+        </label>
+
+        <label>
+          Number of rounds
+          <input id="tRounds"
+                 type="number"
+                 min="1"
+                 max="30"
+                 value="8">
+        </label>
+
+        <label>
+          Round 1 colours
+          <select id="tColor">
+            <option value="W" selected>1st player White</option>
+            <option value="B">1st player Black</option>
+          </select>
+        </label>
+
+        <label>
+          Game points
+          <select id="tPoints">
+            <option value="1,0.5,0">1 / ½ / 0</option>
+            <option value="3,1,0">3 / 1 / 0</option>
+          </select>
+        </label>
+
+        <label>Pairing bye points
+          <select id="tPab">
+            <option value="1">1 (standard)</option>
+            <option value="0.5">½ (deprecated by FIDE)</option>
+            <option value="0">0 (deprecated by FIDE)</option>
+          </select>
+        </label>
+
+        <label title="FIDE C.04.7 Baku acceleration (requires win = 2 × draw, loss = 0)">
+          Baku acceleration
+          <select id="tBaku">
+            <option value="0" selected>Off</option>
+            <option value="1">On</option>
+          </select>
+        </label>
+      </div>
+
+      <div style="margin-top:.85rem">
+        <label>Tie-break system (standings and bracket ordering)</label>
+        <div class="radio-group">
+          <label class="radio-option">
+            <input type="radio" name="tTiebreak" id="tbWnt" value="wnt" checked>
+            WNT (Winther Score)
+            <button type="button" class="small"
+                    onclick="event.preventDefault(); event.stopPropagation(); const d = document.getElementById('wntDialog'); d.showModal(); d.scrollTop = 0;">
+              About WNT
+            </button>
+          </label>
+
+          <label class="radio-option">
+            <input type="radio" name="tTiebreak" id="tbFide" value="fide">
+            Buchholz Cut 1 / Sonneborn-Berger / Buchholz
+          </label>
+        </div>
+      </div>
+
+      <p id="listStatus" class="muted"></p>
+
+      <p class="muted">
+        Settings are saved automatically. Registration closes when the
+        first round is successfully generated.
+      </p>
+
+      <p id="rankingSummary" class="muted"></p>
+    </div>
+
+    <div class="card">
+      <div class="row between">
+        <h2>Players (<span id="playerCount">0</span>)</h2>
+
+        <div class="row no-print">
+          <button id="importButton"
+                  onclick="document.getElementById('playersFile').click()">
+            Import players
+          </button>
+
+          <button id="pasteButton"
+                  onclick="document.getElementById('pasteDialog').showModal()">
+            Paste players
+          </button>
+
+          <button id="sampleButton"
+                  onclick="loadSamplePlayers()">
+            60 sample players
+          </button>
+
+          <button id="emulateButton"
+                  onclick="emulateTournament()">
+            Simulate tournament
+          </button>
+
+          <button id="resetButton"
+                  class="danger"
+                  onclick="resetTournament()">
+            Reset
+          </button>
+        </div>
+      </div>
+
+      <input id="playersFile"
+             type="file"
+             accept=".txt,.csv,.trf"
+             hidden
+             onchange="loadPlayersFile(event)">
+
+      <div style="height: 24px;"></div>
+
+      <div class="grid no-print" style="margin-bottom:1rem">
+        <label>
+          Name
+          <input id="pName" placeholder="Surname, First name">
+        </label>
+
+        <label>
+          Rating (optional, 0 = unrated)
+          <input id="pRating"
+                 type="number"
+                 min="0"
+                 max="9999"
+                 value="1800">
+        </label>
+
+        <label>
+          FIDE title
+          <select id="pTitle">
+            <option value="">None</option>
+            <option>GM</option>
+            <option>IM</option>
+            <option>WGM</option>
+            <option>FM</option>
+            <option>WIM</option>
+            <option>CM</option>
+            <option>WFM</option>
+            <option>WCM</option>
+          </select>
+        </label>
+
+        <div style="align-self:end">
+          <button id="addButton"
+                  class="success"
+                  onclick="addPlayer()">
+            Add player
+          </button>
+        </div>
+      </div>
+
+      <p class="muted no-print">
+        Unrated players are supported (leave rating at 0 or blank). Tournament
+        Pairing Numbers (TPN) are assigned by Rating &rarr; Title &rarr; Name.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>TPN</th>
+              <th>Name</th>
+              <th>Rating</th>
+              <th>Title</th>
+              <th>Status</th>
+              <th class="no-print">Next round</th>
+              <th class="no-print">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="playersBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="pairings" class="tab">
+    <div class="card">
+      <div class="row between">
+        <h2 id="roundTitle">Round pairings</h2>
+
+        <div class="row no-print">
+          <button id="pairButton"
+                  class="primary"
+                  onclick="generateRound()">
+            Generate pairings
+          </button>
+
+          <button id="cancelButton"
+                  class="danger"
+                  onclick="cancelSearch()"
+                  disabled>
+            Cancel search
+          </button>
+
+          <button id="confirmButton"
+                  class="success"
+                  onclick="confirmRound()"
+                  disabled>
+            Confirm round
+          </button>
+        </div>
+      </div>
+
+      <div class="row no-print" style="margin-bottom:.8rem">
+        <button id="testButton" onclick="runRegressionTests()">
+          Run Winther Swiss regression tests
+        </button>
+
+        <button onclick="printPage()">
+          Print pairing sheet
+        </button>
+      </div>
+
+      <div id="roundProvenance" class="notice warning"></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Board</th>
+              <th>White</th>
+              <th class="center result">Result</th>
+              <th>Black</th>
+            </tr>
+          </thead>
+          <tbody id="pairingsBody"></tbody>
+        </table>
+      </div>
+
+      <div id="unplayedView" style="margin-top:1rem"></div>
+
+      <details class="audit no-print">
+        <summary>Winther Swiss Engine Trace &amp; Summary</summary>
+        <pre id="activeAudit">No trace.</pre>
+      </details>
+    </div>
+  </section>
+
+  <section id="standings" class="tab">
+    <div class="card">
+      <h2 id="scoreTournamentName">Winther Swiss Open 2026</h2>
+      <h3 id="scoreTitle">Score list</h3>
+
+      <div id="standingsNotice" class="notice no-print"></div>
+
+      <div class="row no-print" style="margin-bottom:1rem">
+        <button onclick="printPage()">Print standings</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead id="standingsHead"></thead>
+          <tbody id="standingsBody"></tbody>
+        </table>
+      </div>
+
+      <div id="standingsStats" class="stats-bar"></div>
+    </div>
+  </section>
+
+  <section id="history" class="tab">
+    <div class="card">
+      <div class="row between">
+        <h2>Completed rounds</h2>
+      </div>
+
+      <p class="muted no-print">
+        Pairing sheets for any round can be printed with blank result fields.
+      </p>
+
+      <div id="historyBody"></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="pasteDialog">
+  <h2>Paste registration list</h2>
+
+  <p class="muted">
+    Accepts CSV, semicolon-separated, or tab-separated lists:
+    <code>Name; Title; Club; Rating</code> or <code>Name, Rating, Title</code>.
+    TRF06/TRF16 lines starting with <code>001 </code> are also recognized.
+  </p>
+
+  <textarea id="pasteText"
+            placeholder='"Smith, Alice", 2320, IM&#10;Jones, Bob;;Westside CC;1740'></textarea>
+
+  <div class="row" style="justify-content:flex-end;margin-top:.8rem">
+    <button onclick="document.getElementById('pasteDialog').close()">
+      Cancel
+    </button>
+
+    <button class="success" onclick="importPastedPlayers()">
+      Import
+    </button>
+  </div>
+</dialog>
+
+<dialog id="trfDialog">
+  <h2>Complete/Edit TRF Data</h2>
+
+  <p class="muted">
+    Fill in tournament metadata and player details for FIDE TRF16 submission.
+    Fields left blank will export with placeholders. Data is stored with the tournament JSON.
+  </p>
+
+  <div id="trfDialogError" class="notice error" style="display:none"></div>
+
+  <h3>Tournament Section</h3>
+  <div class="grid" style="margin-bottom:1rem">
+    <label>
+      City (022)
+      <input id="trfCity" placeholder="e.g. Stockholm">
+    </label>
+
+    <label>
+      Federation (032)
+      <input id="trfFederation" placeholder="e.g. SWE">
+    </label>
+
+    <label>
+      Chief Arbiter (102)
+      <input id="trfChiefArbiter" placeholder="e.g. IA Smith, John">
+    </label>
+  </div>
+
+  <h3>Player Section</h3>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>TPN</th>
+          <th>Name</th>
+          <th>Sex</th>
+          <th>Federation (3)</th>
+          <th>FIDE ID (≤11)</th>
+          <th>Birth Date (YYYY/MM/DD)</th>
+        </tr>
+      </thead>
+      <tbody id="trfPlayersBody"></tbody>
+    </table>
+  </div>
+
+  <div class="row" style="justify-content:flex-end;margin-top:1rem">
+    <button onclick="document.getElementById('trfDialog').close()">
+      Cancel
+    </button>
+
+    <button class="success" onclick="saveTRFEdits()">
+      Save TRF data
+    </button>
+  </div>
+</dialog>
+
+<dialog id="wntDialog">
+  <h2 tabindex="-1" autofocus>Winther Score (WNT)</h2>
+
+  <div class="formula-box">WNT = 100 × ∑ᵢ [ (Pᵢ / (N × W)) × (rᵢ + Pᵢ / (2 × N × W)) ]
+
+∑ᵢ = sum over all played opponents faced
+rᵢ = your normalized game result against opponent i (1, 0.5, 0)
+Pᵢ = opponent i's current/final tournament score
+N  = number of completed rounds
+W  = points awarded for a win (1 under standard 1 / ½ / 0 scoring)</div>
+
+  <p>
+    When players finish tied on points, WNT separates them according to the
+    quality of opposition faced and the scores achieved against stronger
+    opponents. It consistently rewards players who compete on the top boards.
+    Although a player receives no opponent contribution for a BYE, WNT exhibits
+    a pronounced tendency to compensate for this in subsequent rounds.
+  </p>
+
+  <p class="small-note">
+    See also:<br>
+    <a href="https://mats-winther.github.io/bg/chesspairing.htm" target="_blank" rel="noopener">
+      Chess Pairings: A Review of Monrad, Swiss, and Berger
+    </a><br>
+    <a href="https://mats-winther.github.io/bg/swissargument.htm" target="_blank" rel="noopener">
+      A Case for Standard Swiss Pairing over Modern FIDE Pairing Systems
+    </a>
+  </p>
+
+  <div class="row" style="justify-content:flex-end;margin-top:.8rem">
+    <button onclick="document.getElementById('wntDialog').close()">Close</button>
+  </div>
+</dialog>
+
+<dialog id="aboutDialog">
+  <h2 tabindex="-1" autofocus>About Winther Swiss</h2>
+
+  <p>
+    <strong>Winther Swiss</strong> is a modern Block-Colour Swiss pairing system.
+    Building on the premise that two-game colour blocks (<strong><code>WWBBWWBB</code></strong>)
+    are advantageous rather than detrimental, it preferentially assigns colours in
+    blocks of <strong>2 rounds</strong>, falling back to <strong>1-round</strong>
+    blocks first and using <strong>3-round</strong> blocks only as a last resort.
+  </p>
+  <p>
+    Unlike any other contemporary Swiss pairing algorithm, Block-Colour Swiss achieves
+    the highest possible degree of colour equity. When the total number of rounds is
+    even, every player attains perfect colour balance (<code>0</code>). When the total number of
+    rounds is odd, colour imbalance is limited to ±1. To uphold this colour equity and
+    avoid triple colours, the system accepts somewhat more cross-bracket floats than
+    traditional FIDE systems. These are almost exclusively minimal ½-point floats and
+    are distributed fairly across the entire field. Like double colours, floats are a
+    natural and justified feature of Swiss pairing rather than an inherent drawback. 
+  </p>
+
+  <p><strong>Core Algorithmic Design:</strong></p>
+  <ul>
+    <li>
+      <strong>Global Weighted Blossom (Exact Polynomial-Time Matching):</strong>
+      Instead of greedy top-down board selection, every Swiss round is solved
+      globally using Edmonds' Primal-Dual Maximum-Weight Matching with exact
+      <code>BigInt</code> lexicographic edge weights. This prevents cascading
+      local mistakes, eliminates odd-player stalls via a virtual <code>BYE</code>
+      vertex, and automatically absorbs unavoidable colour skew in the largest
+      middle brackets.
+    </li>
+    <li>
+      <strong>Exact Remaining-Rounds Look-Ahead DP:</strong>
+      For every player, exact dynamic programming over the remaining rounds
+      maintains final colour balance (<code>CB&nbsp;= 0</code> in even-round
+      tournaments and <code>|CB|&nbsp;≤ 1</code> in odd-round tournaments whenever
+      mathematically possible). Byes and forfeits add no played colour and do not
+      interrupt an active colour block.
+    </li>
+    <li>
+      <strong>Lexicographic Priority Hierarchy:</strong><br>
+      (1) Final colour balance &rarr;<br>
+      (2) Lowest feasible BYE score &rarr;<br>
+      (3) Forbid 3-blocks (triple colours) &rarr;<br>
+      (4) Globally minimized squared score gaps &rarr;<br>
+      (5) Minimize 1-blocks &rarr;<br>
+      (6) Convex per-player <em>block disruption rotation</em> &amp; repeat-float avoidance&nbsp;&rarr;<br>
+      (7) Soft Dutch-style <code>S1&nbsp;vs S2</code> intra-bracket geometry (on tie-break-ordered brackets)&nbsp;&rarr;<br>
+      (8) Deterministic board stability.
+    </li>
+    <li>
+      <strong>Block Disruption Rotation:</strong>
+      Each player tracks a cumulative disruption score
+      <code>D&nbsp;= 1×(closed 1-blocks)&nbsp;+ 3×(closed 3-blocks)</code>. New disruptions
+      carry a convex marginal cost <code>(D&nbsp;+ w)²&nbsp;− D²</code>, ensuring that
+      when a bracket has colour-demand skew, disruptions rotate fairly across
+      different players rather than accumulating on the same player.
+    </li>
+    <li>
+      <strong>Opening Phase (Rounds 1–2):</strong>
+      With Baku acceleration <strong>Off</strong>, fields of 16+ players use
+      three rating-seeded groups <code>A</code>, <code>B</code>, and <code>C</code>
+      (<code>A&nbsp;vs B</code> and <code>C</code> internally in Round&nbsp;1; scrambled
+      <code>A∪B</code> and <code>C</code> pools solved by Weighted Blossom in
+      Round&nbsp;2). Smaller fields pair top half vs. bottom half in Round&nbsp;1 and
+      shuffled score groups in Round&nbsp;2.
+    </li>
+    <li>
+      <strong>Optional Baku Acceleration (FIDE C.04.7):</strong>
+      When enabled (for <code>1&nbsp;/ ½&nbsp;/&nbsp;0</code> scoring), players are split into
+      <code>GA</code> (top half rounded up to an even number) and <code>GB</code>.
+      Virtual points are applied during the first half of the tournament
+      (rounded up), using <code>GA</code>/<code>GB</code> top-half vs. bottom-half
+      pairings in Round 1 and Global Weighted Blossom from Round&nbsp;2 onwards.
+      Virtual points affect only pairing scores and board order, never standings,
+      tie-breaks, or TRF exports.
+    </li>
+    <li>
+      <strong>Selectable Tie-Breaks:</strong>
+      Choose between <strong>WNT (Winther Score)</strong> or FIDE
+      <strong>Buchholz Cut&nbsp;1&nbsp;/ Sonneborn-Berger&nbsp;/ Buchholz</strong>. The selected
+      tie-break governs both standings and Round&nbsp;3+ within-bracket ordering.
+    </li>
+  </ul>
+
+  <p><strong>Autosave, Import &amp; TRF Export:</strong>
+    Tournament data autosaves to <code>localStorage</code>. Export JSON backups
+    after each round, import delimited player lists or full FIDE TRF06/16/26 files,
+    and complete/export FIDE TRF16 files once all rounds are finished.
+  </p>
+
+  <p class="small-note">
+    Winther Swiss Tournament Handler&nbsp;— designed around Mats Winther's Block-Colour Swiss
+    and WNT tie-break concepts. Built-in regression tests verify algorithmic invariants.<br>&nbsp;
+  </p>
+
+  <button onclick="document.getElementById('aboutDialog').close()">Close</button>
+</dialog>
+
+<script>
+"use strict";
+
+/* ========================================================================== */
+/* WINTHER SWISS PAIRING CORE (SELF-CONTAINED FOR WEB WORKER SERIALIZATION)   */
+/* ========================================================================== */
+
+function WintherSwissCore() {
+  const VERSION = "winther-swiss-2026-1";
+
+  const COST_SINGLE_FINAL = 10;
+  const COST_SINGLE_INTERIOR = 11;
+  const COST_TRIPLE = 1000;
+  const COST_IMBALANCE = 100000;
+  const COST_FOUR = 1000000000;
+
+  function fault(code, message) {
+    const error = new Error(message);
+    error.code = code;
+    return error;
+  }
+
+  function shuffleArray(arr, rng = Math.random) {
+    const res = [...arr];
+    for (let i = res.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [res[i], res[j]] = [res[j], res[i]];
+    }
+    return res;
+  }
+
+  function scrambleTail(arr, count, rng = Math.random) {
+    const n = Math.min(count, arr.length);
+    if (n <= 1) return [...arr];
+    return [
+      ...arr.slice(0, arr.length - n),
+      ...shuffleArray(arr.slice(arr.length - n), rng)
+    ];
+  }
+
+  function getGroupABSize(n) {
+    return Math.floor(n / 6) * 2;
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* EXACT REMAINING-ROUNDS BLOCK-COLOUR DP                                   */
+  /* ------------------------------------------------------------------------ */
+
+  const dpCache = new Map();
+
+  function closeBlockCost(runLen, isFinal) {
+    if (runLen === 1) return isFinal ? COST_SINGLE_FINAL : COST_SINGLE_INTERIOR;
+    if (runLen === 3) return COST_TRIPLE;
+    return 0;
+  }
+
+  function dpFuture(diff, lastSign, runLen, rem) {
+    if (rem <= 0) {
+      const balExcess = Math.max(0, Math.abs(diff) - 1);
+      return balExcess * balExcess * COST_IMBALANCE + closeBlockCost(runLen, true);
+    }
+
+    const key = `${diff},${lastSign},${runLen},${rem}`;
+    const cached = dpCache.get(key);
+    if (cached !== undefined) return cached;
+
+    let best;
+    if (lastSign === 0) {
+      const optW = dpFuture(diff + 1, 1, 1, rem - 1);
+      const optB = dpFuture(diff - 1, -1, 1, rem - 1);
+      best = Math.min(optW, optB);
+    } else {
+      const sameRun = runLen + 1;
+      const sameStep = sameRun >= 4 ? COST_FOUR : 0;
+      const costSame =
+        sameStep + dpFuture(diff + lastSign, lastSign, Math.min(sameRun, 4), rem - 1);
+
+      const switchSign = -lastSign;
+      const switchStep = closeBlockCost(runLen, false);
+      const costSwitch =
+        switchStep + dpFuture(diff + switchSign, switchSign, 1, rem - 1);
+
+      best = Math.min(costSame, costSwitch);
+    }
+
+    dpCache.set(key, best);
+    return best;
+  }
+
+  function unpackDpCost(dpCost) {
+    const fourUnits = Math.floor(dpCost / COST_FOUR);
+    const remFour = dpCost - fourUnits * COST_FOUR;
+    const balUnits = Math.floor(remFour / COST_IMBALANCE);
+    const remBal = remFour - balUnits * COST_IMBALANCE;
+    const tripleUnits = Math.floor(remBal / COST_TRIPLE);
+    const singleCost = remBal - tripleUnits * COST_TRIPLE;
+    return { dpCost, fourUnits, balUnits, tripleUnits, singleCost };
+  }
+
+  function getColorStats(playedColors) {
+    const history = playedColors || [];
+    let whites = 0;
+    let blacks = 0;
+    let lastColor = null;
+    let runLen = 0;
+    let closedSingles = 0;
+    let closedTriples = 0;
+    let closedFourPlus = 0;
+
+    for (let i = 0; i < history.length; i++) {
+      const c = String(history[i]).toUpperCase();
+      if (c !== "W" && c !== "B") continue;
+
+      if (c === "W") whites++;
+      else blacks++;
+
+      if (c === lastColor) {
+        runLen++;
+      } else {
+        if (lastColor !== null) {
+          if (runLen === 1) closedSingles++;
+          else if (runLen === 3) closedTriples++;
+          else if (runLen >= 4) closedFourPlus++;
+        }
+        lastColor = c;
+        runLen = 1;
+      }
+    }
+
+    const disruptionScore =
+      closedSingles * 1 + closedTriples * 3 + closedFourPlus * 6;
+
+    return {
+      whites,
+      blacks,
+      diff: whites - blacks,
+      lastColor,
+      runLen,
+      closedSingles,
+      closedTriples,
+      closedFourPlus,
+      disruptionScore
+    };
+  }
+
+  function evalPlayerColor(stats, color, remAfter) {
+    const sign = color === "W" ? 1 : -1;
+    const prevSign =
+      stats.lastColor === "W" ? 1 : stats.lastColor === "B" ? -1 : 0;
+    const newDiff = stats.diff + sign;
+
+    let immediatePenalty = 0;
+    let newRun;
+    let newDisruptionWeight = 0;
+
+    if (prevSign === 0) {
+      newRun = 1;
+    } else if (sign === prevSign) {
+      newRun = stats.runLen + 1;
+      if (newRun === 3) newDisruptionWeight += 3;
+      if (newRun >= 4) {
+        immediatePenalty += COST_FOUR;
+        newDisruptionWeight += 6;
+      }
+    } else {
+      immediatePenalty += closeBlockCost(stats.runLen, false);
+      if (stats.runLen === 1) newDisruptionWeight += 1;
+      newRun = 1;
+    }
+
+    if (remAfter === 0 && newRun === 1) {
+      newDisruptionWeight += 1;
+    }
+
+    const dpCost =
+      immediatePenalty + dpFuture(newDiff, sign, Math.min(newRun, 4), remAfter);
+    const unpacked = unpackDpCost(dpCost);
+
+    const dPrev = stats.disruptionScore;
+    const disruptionDelta =
+      newDisruptionWeight > 0
+        ? (dPrev + newDisruptionWeight) * (dPrev + newDisruptionWeight) -
+          dPrev * dPrev
+        : 0;
+
+    return {
+      ...unpacked,
+      immediateRun: newRun,
+      immediateRun3: newRun === 3 ? 1 : 0,
+      immediateRun4: newRun >= 4 ? 1 : 0,
+      immediateSingle:
+        prevSign !== 0 && sign !== prevSign && stats.runLen === 1 ? 1 : 0,
+      immediateAbsDiff: Math.abs(newDiff),
+      disruptionDelta
+    };
+  }
+
+  function evalPlayerBye(stats, remAfter) {
+    const prevSign =
+      stats.lastColor === "W" ? 1 : stats.lastColor === "B" ? -1 : 0;
+    const dpCost = dpFuture(
+      stats.diff,
+      prevSign,
+      Math.min(stats.runLen, 4),
+      remAfter
+    );
+    return unpackDpCost(dpCost);
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* EDMONDS' GENERAL-GRAPH MAXIMUM-WEIGHT MAXIMUM-CARDINALITY MATCHING       */
+  /* Exact BigInt primal-dual algorithm (Galil / van Rantwijk formulation)    */
+  /* ------------------------------------------------------------------------ */
+
+  function maxWeightMatching(nvertex, edges, tick = () => {}) {
+    if (nvertex === 0) return new Int32Array(0);
+    const nedge = edges.length;
+    if (nedge === 0) return new Int32Array(nvertex).fill(-1);
+
+    let maxweight = 0n;
+    const endpoint = new Int32Array(2 * nedge);
+    const neighbend = Array.from({ length: nvertex }, () => []);
+
+    for (let k = 0; k < nedge; k++) {
+      const e = edges[k];
+      const u = e[0];
+      const v = e[1];
+      const w = e[2];
+      if (w > maxweight) maxweight = w;
+      endpoint[2 * k] = u;
+      endpoint[2 * k + 1] = v;
+      neighbend[u].push(2 * k + 1);
+      neighbend[v].push(2 * k);
+    }
+
+    const mate = new Int32Array(nvertex).fill(-1);
+    const label = new Int32Array(2 * nvertex);
+    const labelend = new Int32Array(2 * nvertex).fill(-1);
+    const inblossom = new Int32Array(nvertex);
+    for (let i = 0; i < nvertex; i++) inblossom[i] = i;
+
+    const blossomparent = new Int32Array(2 * nvertex).fill(-1);
+    const blossomchilds = new Array(2 * nvertex).fill(null);
+    const blossombase = new Int32Array(2 * nvertex).fill(-1);
+    for (let i = 0; i < nvertex; i++) blossombase[i] = i;
+
+    const blossomendps = new Array(2 * nvertex).fill(null);
+    const bestedge = new Int32Array(2 * nvertex).fill(-1);
+    const blossombestedges = new Array(2 * nvertex).fill(null);
+
+    const unusedblossoms = [];
+    for (let b = nvertex; b < 2 * nvertex; b++) unusedblossoms.push(b);
+
+    const dualvar = new Array(2 * nvertex);
+    for (let i = 0; i < nvertex; i++) dualvar[i] = maxweight;
+    for (let i = nvertex; i < 2 * nvertex; i++) dualvar[i] = 0n;
+
+    const allowedge = new Uint8Array(nedge);
+    let queue = [];
+    let qhead = 0;
+
+    function at(arr, idx) {
+      const len = arr.length;
+      return arr[((idx % len) + len) % len];
+    }
+
+    function slack(k) {
+      const e = edges[k];
+      return dualvar[e[0]] + dualvar[e[1]] - 2n * e[2];
+    }
+
+    function blossomLeaves(b) {
+      if (b < nvertex) return [b];
+      const out = [];
+      const stack = [b];
+      while (stack.length > 0) {
+        const cur = stack.pop();
+        const childs = blossomchilds[cur];
+        for (let i = 0; i < childs.length; i++) {
+          const t = childs[i];
+          if (t < nvertex) out.push(t);
+          else stack.push(t);
+        }
+      }
+      return out;
+    }
+
+    function assignLabel(w, t, p) {
+      const b = inblossom[w];
+      label[w] = label[b] = t;
+      labelend[w] = labelend[b] = p;
+      bestedge[w] = bestedge[b] = -1;
+
+      if (t === 1) {
+        const leaves = blossomLeaves(b);
+        for (let i = 0; i < leaves.length; i++) {
+          queue.push(leaves[i]);
+        }
+      } else if (t === 2) {
+        const base = blossombase[b];
+        assignLabel(endpoint[mate[base]], 1, mate[base] ^ 1);
+      }
+    }
+
+    function scanBlossom(v, w) {
+      const path = [];
+      let base = -1;
+
+      while (v !== -1 || w !== -1) {
+        tick();
+        if (v === -1) {
+          const tmp = v;
+          v = w;
+          w = tmp;
+          continue;
+        }
+        let b = inblossom[v];
+        if (label[b] & 4) {
+          base = blossombase[b];
+          break;
+        }
+        path.push(b);
+        label[b] = 5;
+
+        if (labelend[b] === -1) {
+          v = -1;
+        } else {
+          v = endpoint[labelend[b]];
+          b = inblossom[v];
+          v = endpoint[labelend[b]];
+        }
+
+        if (w !== -1) {
+          const tmp = v;
+          v = w;
+          w = tmp;
+        }
+      }
+
+      for (let i = 0; i < path.length; i++) {
+        label[path[i]] = 1;
+      }
+
+      return base;
+    }
+
+    function addBlossom(base, k) {
+      let v = edges[k][0];
+      let w = edges[k][1];
+      const bb = inblossom[base];
+      let bv = inblossom[v];
+      let bw = inblossom[w];
+
+      const b = unusedblossoms.pop();
+      blossombase[b] = base;
+      blossomparent[b] = -1;
+      blossomparent[bb] = b;
+
+      const path = [];
+      const endps = [];
+
+      while (bv !== bb) {
+        blossomparent[bv] = b;
+        path.push(bv);
+        endps.push(labelend[bv]);
+        v = endpoint[labelend[bv]];
+        bv = inblossom[v];
+      }
+
+      path.push(bb);
+      path.reverse();
+      endps.reverse();
+      endps.push(2 * k);
+
+      while (bw !== bb) {
+        blossomparent[bw] = b;
+        path.push(bw);
+        endps.push(labelend[bw] ^ 1);
+        w = endpoint[labelend[bw]];
+        bw = inblossom[w];
+      }
+
+      blossomchilds[b] = path;
+      blossomendps[b] = endps;
+      label[b] = 1;
+      labelend[b] = labelend[bb];
+      dualvar[b] = 0n;
+
+      const leaves = blossomLeaves(b);
+      for (let i = 0; i < leaves.length; i++) {
+        const leaf = leaves[i];
+        if (label[inblossom[leaf]] === 2) {
+          queue.push(leaf);
+        }
+        inblossom[leaf] = b;
+      }
+
+      const bestedgeto = new Int32Array(2 * nvertex).fill(-1);
+
+      for (let i = 0; i < path.length; i++) {
+        const sub = path[i];
+        let nblists;
+        if (blossombestedges[sub] === null) {
+          const subLeaves = blossomLeaves(sub);
+          const list = [];
+          for (let li = 0; li < subLeaves.length; li++) {
+            const adj = neighbend[subLeaves[li]];
+            for (let ai = 0; ai < adj.length; ai++) {
+              list.push(adj[ai] >> 1);
+            }
+          }
+          nblists = list;
+        } else {
+          nblists = blossombestedges[sub];
+        }
+
+        for (let ni = 0; ni < nblists.length; ni++) {
+          tick();
+          const ek = nblists[ni];
+          let ei = edges[ek][0];
+          let ej = edges[ek][1];
+          if (inblossom[ej] === b) {
+            const tmp = ei;
+            ei = ej;
+            ej = tmp;
+          }
+          const bj = inblossom[ej];
+          if (
+            bj !== b &&
+            label[bj] === 1 &&
+            (bestedgeto[bj] === -1 || slack(ek) < slack(bestedgeto[bj]))
+          ) {
+            bestedgeto[bj] = ek;
+          }
+        }
+
+        blossombestedges[sub] = null;
+        bestedge[sub] = -1;
+      }
+
+      const bbest = [];
+      let bestk = -1;
+      let bests = 0n;
+
+      for (let bj = 0; bj < 2 * nvertex; bj++) {
+        const ek = bestedgeto[bj];
+        if (ek !== -1) {
+          bbest.push(ek);
+          const s = slack(ek);
+          if (bestk === -1 || s < bests) {
+            bestk = ek;
+            bests = s;
+          }
+        }
+      }
+
+      blossombestedges[b] = bbest;
+      bestedge[b] = bestk;
+    }
+
+    function expandBlossom(b, endstage) {
+      const childs = blossomchilds[b];
+      const endps = blossomendps[b];
+
+      for (let i = 0; i < childs.length; i++) {
+        const s = childs[i];
+        blossomparent[s] = -1;
+        if (s < nvertex) {
+          inblossom[s] = s;
+        } else if (endstage && dualvar[s] === 0n) {
+          expandBlossom(s, endstage);
+        } else {
+          const leaves = blossomLeaves(s);
+          for (let li = 0; li < leaves.length; li++) {
+            inblossom[leaves[li]] = s;
+          }
+        }
+      }
+
+      if (!endstage && label[b] === 2) {
+        const entrychild = inblossom[endpoint[labelend[b] ^ 1]];
+        let j = childs.indexOf(entrychild);
+        let jstep;
+        let endptrick;
+
+        if (j & 1) {
+          j -= childs.length;
+          jstep = 1;
+          endptrick = 0;
+        } else {
+          jstep = -1;
+          endptrick = 1;
+        }
+
+        let p = labelend[b];
+        while (j !== 0) {
+          label[endpoint[p ^ 1]] = 0;
+          label[endpoint[at(endps, j - endptrick) ^ endptrick ^ 1]] = 0;
+          assignLabel(endpoint[p ^ 1], 2, p);
+          allowedge[at(endps, j - endptrick) >> 1] = 1;
+          j += jstep;
+          p = at(endps, j - endptrick) ^ endptrick;
+          allowedge[p >> 1] = 1;
+          j += jstep;
+        }
+
+        let bv = at(childs, j);
+        label[endpoint[p ^ 1]] = label[bv] = 2;
+        labelend[endpoint[p ^ 1]] = labelend[bv] = p;
+        bestedge[bv] = -1;
+
+        j += jstep;
+        while (at(childs, j) !== entrychild) {
+          bv = at(childs, j);
+          if (label[bv] === 1) {
+            j += jstep;
+            continue;
+          }
+          const leaves = blossomLeaves(bv);
+          let v = -1;
+          for (let li = 0; li < leaves.length; li++) {
+            if (label[leaves[li]] !== 0) {
+              v = leaves[li];
+              break;
+            }
+          }
+          if (v !== -1) {
+            label[v] = 0;
+            label[endpoint[mate[blossombase[bv]]]] = 0;
+            assignLabel(v, 2, labelend[v]);
+          }
+          j += jstep;
+        }
+      }
+
+      label[b] = labelend[b] = -1;
+      blossomchilds[b] = blossomendps[b] = null;
+      blossombase[b] = -1;
+      blossombestedges[b] = null;
+      bestedge[b] = -1;
+      unusedblossoms.push(b);
+    }
+
+    function augmentBlossom(b, v) {
+      let t = v;
+      while (blossomparent[t] !== b) {
+        t = blossomparent[t];
+      }
+
+      if (t >= nvertex) {
+        augmentBlossom(t, v);
+      }
+
+      const childs = blossomchilds[b];
+      const endps = blossomendps[b];
+      const i = childs.indexOf(t);
+      let j = i;
+      let jstep;
+      let endptrick;
+
+      if (j & 1) {
+        j -= childs.length;
+        jstep = 1;
+        endptrick = 0;
+      } else {
+        jstep = -1;
+        endptrick = 1;
+      }
+
+      while (j !== 0) {
+        j += jstep;
+        t = at(childs, j);
+        const p = at(endps, j - endptrick) ^ endptrick;
+        if (t >= nvertex) {
+          augmentBlossom(t, endpoint[p]);
+        }
+        j += jstep;
+        t = at(childs, j);
+        if (t >= nvertex) {
+          augmentBlossom(t, endpoint[p ^ 1]);
+        }
+        mate[endpoint[p]] = p ^ 1;
+        mate[endpoint[p ^ 1]] = p;
+      }
+
+      blossomchilds[b] = childs.slice(i).concat(childs.slice(0, i));
+      blossomendps[b] = endps.slice(i).concat(endps.slice(0, i));
+      blossombase[b] = blossombase[blossomchilds[b][0]];
+    }
+
+    function augmentMatching(k) {
+      const v = edges[k][0];
+      const w = edges[k][1];
+      const ends = [
+        [v, 2 * k + 1],
+        [w, 2 * k]
+      ];
+
+      for (let ei = 0; ei < 2; ei++) {
+        let s = ends[ei][0];
+        let p = ends[ei][1];
+
+        while (true) {
+          const bs = inblossom[s];
+          if (bs >= nvertex) {
+            augmentBlossom(bs, s);
+          }
+          mate[s] = p;
+          if (labelend[bs] === -1) break;
+
+          const t = endpoint[labelend[bs]];
+          const bt = inblossom[t];
+          s = endpoint[labelend[bt]];
+          const j = endpoint[labelend[bt] ^ 1];
+          if (bt >= nvertex) {
+            augmentBlossom(bt, j);
+          }
+          mate[j] = labelend[bt];
+          p = labelend[bt] ^ 1;
+        }
+      }
+    }
+
+    for (let stage = 0; stage < nvertex; stage++) {
+      tick();
+      label.fill(0);
+      bestedge.fill(-1);
+      for (let b = nvertex; b < 2 * nvertex; b++) blossombestedges[b] = null;
+      allowedge.fill(0);
+      queue = [];
+      qhead = 0;
+
+      for (let v = 0; v < nvertex; v++) {
+        if (mate[v] === -1 && label[inblossom[v]] === 0) {
+          assignLabel(v, 1, -1);
+        }
+      }
+
+      let augmented = false;
+
+      while (true) {
+        while (qhead < queue.length && !augmented) {
+          const v = queue[qhead++];
+          const adj = neighbend[v];
+
+          for (let ai = 0; ai < adj.length; ai++) {
+            tick();
+            const p = adj[ai];
+            const k = p >> 1;
+            const w = endpoint[p];
+
+            if (inblossom[v] === inblossom[w]) continue;
+
+            let kslack = 0n;
+            if (!allowedge[k]) {
+              kslack = slack(k);
+              if (kslack <= 0n) allowedge[k] = 1;
+            }
+
+            if (allowedge[k]) {
+              if (label[inblossom[w]] === 0) {
+                assignLabel(w, 2, p ^ 1);
+              } else if (label[inblossom[w]] === 1) {
+                const base = scanBlossom(v, w);
+                if (base >= 0) {
+                  addBlossom(base, k);
+                } else {
+                  augmentMatching(k);
+                  augmented = true;
+                  break;
+                }
+              } else if (label[w] === 0) {
+                label[w] = 2;
+                labelend[w] = p ^ 1;
+              }
+            } else if (label[inblossom[w]] === 1) {
+              const b = inblossom[v];
+              if (bestedge[b] === -1 || kslack < slack(bestedge[b])) {
+                bestedge[b] = k;
+              }
+            } else if (label[w] === 0) {
+              if (bestedge[w] === -1 || kslack < slack(bestedge[w])) {
+                bestedge[w] = k;
+              }
+            }
+          }
+        }
+
+        if (augmented) break;
+
+        let deltatype = -1;
+        let delta = 0n;
+        let deltaedge = -1;
+        let deltablossom = -1;
+
+        for (let v = 0; v < nvertex; v++) {
+          if (label[inblossom[v]] === 0 && bestedge[v] !== -1) {
+            const d = slack(bestedge[v]);
+            if (deltatype === -1 || d < delta) {
+              delta = d;
+              deltatype = 2;
+              deltaedge = bestedge[v];
+            }
+          }
+        }
+
+        for (let b = 0; b < 2 * nvertex; b++) {
+          if (blossomparent[b] === -1 && label[b] === 1 && bestedge[b] !== -1) {
+            const d = slack(bestedge[b]) >> 1n;
+            if (deltatype === -1 || d < delta) {
+              delta = d;
+              deltatype = 3;
+              deltaedge = bestedge[b];
+            }
+          }
+        }
+
+        for (let b = nvertex; b < 2 * nvertex; b++) {
+          if (
+            blossombase[b] >= 0 &&
+            blossomparent[b] === -1 &&
+            label[b] === 2
+          ) {
+            const d = dualvar[b] >> 1n;
+            if (deltatype === -1 || d < delta) {
+              delta = d;
+              deltatype = 4;
+              deltablossom = b;
+            }
+          }
+        }
+
+        if (deltatype === -1) break;
+
+        for (let v = 0; v < nvertex; v++) {
+          const lv = label[inblossom[v]];
+          if (lv === 1) dualvar[v] -= delta;
+          else if (lv === 2) dualvar[v] += delta;
+        }
+
+        for (let b = nvertex; b < 2 * nvertex; b++) {
+          if (blossombase[b] >= 0 && blossomparent[b] === -1) {
+            if (label[b] === 1) dualvar[b] += 2n * delta;
+            else if (label[b] === 2) dualvar[b] -= 2n * delta;
+          }
+        }
+
+        if (deltatype === 2) {
+          allowedge[deltaedge] = 1;
+          let i = edges[deltaedge][0];
+          const j = edges[deltaedge][1];
+          if (label[inblossom[i]] === 0) i = j;
+          queue.push(i);
+        } else if (deltatype === 3) {
+          allowedge[deltaedge] = 1;
+          queue.push(edges[deltaedge][0]);
+        } else if (deltatype === 4) {
+          expandBlossom(deltablossom, false);
+        }
+      }
+
+      if (!augmented) break;
+
+      for (let b = nvertex; b < 2 * nvertex; b++) {
+        if (
+          blossomparent[b] === -1 &&
+          blossombase[b] >= 0 &&
+          label[b] === 1 &&
+          dualvar[b] === 0n
+        ) {
+          expandBlossom(b, true);
+        }
+      }
+    }
+
+    const result = new Int32Array(nvertex).fill(-1);
+    for (let v = 0; v < nvertex; v++) {
+      if (mate[v] !== -1) {
+        result[v] = endpoint[mate[v]];
+      }
+    }
+    return result;
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* STANDINGS COMPARISON & WEIGHTED BLOSSOM POOL SOLVER                      */
+  /* ------------------------------------------------------------------------ */
+
+  function compareRankedPlayers(a, b) {
+    if (b.score !== a.score) return b.score - a.score;
+    if (Math.abs(b.tb1 - a.tb1) > 1e-9) return b.tb1 - a.tb1;
+    if (Math.abs(b.tb2 - a.tb2) > 1e-9) return b.tb2 - a.tb2;
+    if (Math.abs(b.tb3 - a.tb3) > 1e-9) return b.tb3 - a.tb3;
+    return a.tpn - b.tpn;
+  }
+
+  function solveWeightedPool(poolPlayers, options, tick) {
+    const n = poolPlayers.length;
+    if (n === 0) {
+      return { pairs: [], pabId: null, summary: null };
+    }
+
+    const { remAfter, useS1S2 } = options;
+    const isOdd = n % 2 === 1;
+    const numVertices = isOdd ? n + 1 : n;
+    const byeVertex = isOdd ? n : -1;
+    const pairCount = numVertices / 2;
+
+    // Bracket geometry (within-bracket rank & size)
+    const bracketRank = new Int32Array(n);
+    const bracketSize = new Int32Array(n);
+    const bracketInfo = [];
+
+    let idx = 0;
+    while (idx < n) {
+      let end = idx + 1;
+      while (end < n && poolPlayers[end].score === poolPlayers[idx].score) {
+        end++;
+      }
+      const size = end - idx;
+      for (let k = idx; k < end; k++) {
+        bracketRank[k] = k - idx;
+        bracketSize[k] = size;
+      }
+      bracketInfo.push({
+        score: poolPlayers[idx].score,
+        size,
+        tpns: poolPlayers.slice(idx, end).map(p => p.tpn)
+      });
+      idx = end;
+    }
+
+    // Per-player DP evaluations & metadata
+    const meta = poolPlayers.map((p, i) => {
+      const stats = getColorStats(p.playedColors);
+      const evalW = evalPlayerColor(stats, "W", remAfter);
+      const evalB = evalPlayerColor(stats, "B", remAfter);
+      const evalBye = evalPlayerBye(stats, remAfter);
+      const floats = p.floats || [];
+      const prevFloat1 = floats.length >= 1 ? floats[floats.length - 1] : "-";
+      const prevFloat2 = floats.length >= 2 ? floats[floats.length - 2] : "-";
+      const totalFloats = floats.reduce(
+        (acc, f) => acc + (f === "D" || f === "U" ? 1 : 0),
+        0
+      );
+
+      return {
+        index: i,
+        stats,
+        evalW,
+        evalB,
+        evalBye,
+        bestBalUnits: Math.min(evalW.balUnits, evalB.balUnits),
+        bestTripleUnits: Math.min(evalW.tripleUnits, evalB.tripleUnits),
+        bestSingleCost: Math.min(evalW.singleCost, evalB.singleCost),
+        prevFloat1,
+        prevFloat2,
+        totalFloats,
+        oppSet: new Set(p.opponents || []),
+        eligibleBye: !p.hadPAB && !p.hadUnplayedWin
+      };
+    });
+
+    let minEligibleByeScore = Infinity;
+    if (isOdd) {
+      for (let i = 0; i < n; i++) {
+        if (meta[i].eligibleBye && poolPlayers[i].score < minEligibleByeScore) {
+          minEligibleByeScore = poolPlayers[i].score;
+        }
+      }
+      if (!Number.isFinite(minEligibleByeScore)) {
+        return null;
+      }
+    }
+
+    function evaluateOrientation(uIdx, vIdx, uGetsWhite) {
+      const wIdx = uGetsWhite ? uIdx : vIdx;
+      const bIdx = uGetsWhite ? vIdx : uIdx;
+      const wm = meta[wIdx];
+      const bm = meta[bIdx];
+      const we = wm.evalW;
+      const be = bm.evalB;
+
+      const c0 = we.immediateRun4 + be.immediateRun4 + we.fourUnits + be.fourUnits;
+      const c1 =
+        Math.max(0, we.balUnits - wm.bestBalUnits) +
+        Math.max(0, be.balUnits - bm.bestBalUnits);
+      const extraTriple =
+        Math.max(0, we.tripleUnits - wm.bestTripleUnits) +
+        Math.max(0, be.tripleUnits - bm.bestTripleUnits);
+      const immRun3 = we.immediateRun3 + be.immediateRun3;
+      const c3a = extraTriple * 4 + immRun3;
+      const c3b =
+        Math.max(0, we.singleCost - wm.bestSingleCost) +
+        Math.max(0, be.singleCost - bm.bestSingleCost);
+      const disruptionDelta = we.disruptionDelta + be.disruptionDelta;
+      const immAbsDiff = we.immediateAbsDiff + be.immediateAbsDiff;
+
+      return {
+        whiteIdx: wIdx,
+        blackIdx: bIdx,
+        maxRun: Math.max(we.immediateRun, be.immediateRun),
+        c0,
+        c1,
+        c3a,
+        c3b,
+        disruptionDelta,
+        immAbsDiff,
+        immRun3,
+        immSingle: we.immediateSingle + be.immediateSingle,
+        whitePrevWhites: wm.stats.whites
+      };
+    }
+
+    function pickBestOrientation(uIdx, vIdx) {
+      const o1 = evaluateOrientation(uIdx, vIdx, true);
+      const o2 = evaluateOrientation(uIdx, vIdx, false);
+
+      const cmp =
+        o1.c0 - o2.c0 ||
+        o1.c1 - o2.c1 ||
+        o1.c3a - o2.c3a ||
+        o1.c3b - o2.c3b ||
+        o1.disruptionDelta - o2.disruptionDelta ||
+        o1.immAbsDiff - o2.immAbsDiff ||
+        o1.whitePrevWhites - o2.whitePrevWhites ||
+        // Lower-ranked player (higher index) receives White on exact ties
+        o2.whiteIdx - o1.whiteIdx;
+
+      return cmp <= 0 ? o1 : o2;
+    }
+
+    // Build candidate edge records (all rematch-free edges + virtual BYE edges)
+    const rawEdges = [];
+
+    for (let u = 0; u < n; u++) {
+      const pu = poolPlayers[u];
+      const mu = meta[u];
+
+      for (let v = u + 1; v < n; v++) {
+        tick();
+        const pv = poolPlayers[v];
+        if (mu.oppSet.has(pv.id) || meta[v].oppSet.has(pu.id)) continue;
+
+        const orient = pickBestOrientation(u, v);
+        const gapUnits = Math.round(Math.abs(pu.score - pv.score) * 2);
+        const c2b = gapUnits * gapUnits;
+
+        let repeatFloat1 = 0;
+        let repeatFloat2 = 0;
+        let floatLoad = 0;
+        let c5 = 0;
+
+        if (pu.score === pv.score) {
+          if (useS1S2) {
+            const m = bracketSize[u];
+            const half = Math.floor(m / 2);
+            const ru = bracketRank[u];
+            const rv = bracketRank[v];
+            const sameHalf = (ru < half) === (rv < half) ? 1 : 0;
+            const slideDist = Math.abs(Math.abs(ru - rv) - half);
+            c5 = sameHalf * (m + 2) + slideDist;
+          } else {
+            c5 = Math.abs(u - v);
+          }
+        } else {
+          // u has higher score (poolPlayers sorted descending by score)
+          const hiIdx = pu.score > pv.score ? u : v;
+          const loIdx = hiIdx === u ? v : u;
+          const hiM = meta[hiIdx];
+          const loM = meta[loIdx];
+
+          if (hiM.prevFloat1 === "D") repeatFloat1++;
+          if (loM.prevFloat1 === "U") repeatFloat1++;
+          if (hiM.prevFloat2 === "D") repeatFloat2++;
+          if (loM.prevFloat2 === "U") repeatFloat2++;
+          floatLoad = hiM.totalFloats + loM.totalFloats;
+
+          // Prefer floating bottom of higher bracket to top of lower bracket
+          c5 = (bracketSize[hiIdx] - 1 - bracketRank[hiIdx]) + bracketRank[loIdx];
+        }
+
+        const c4 =
+          orient.disruptionDelta * 64 +
+          repeatFloat1 * 16 +
+          repeatFloat2 * 4 +
+          Math.min(floatLoad, 15);
+
+        const c6 = u + v;
+
+        rawEdges.push({
+          u,
+          v,
+          isBye: false,
+          orient,
+          gapUnits,
+          // 9-tier lexicographic cost vector:
+          // [0:run4, 1:extraBal, 2:byeScoreExcess, 3:triples,
+          //  4:scoreGapSq, 5:singles, 6:disruption+floatFairness,
+          //  7:S1S2/floatGeo, 8:tiebreak]
+          vec: [
+            orient.c0,
+            orient.c1,
+            0,
+            orient.c3a,
+            c2b,
+            orient.c3b,
+            c4,
+            c5,
+            c6
+          ]
+        });
+      }
+
+      if (isOdd && mu.eligibleBye) {
+        const eb = mu.evalBye;
+        const c0 = eb.fourUnits;
+        const c1 = Math.max(0, eb.balUnits - mu.bestBalUnits);
+        const c2a = Math.round((pu.score - minEligibleByeScore) * 2);
+        const c3a = Math.max(0, eb.tripleUnits - mu.bestTripleUnits) * 4;
+        const c3b = Math.max(0, eb.singleCost - mu.bestSingleCost);
+        // Prefer fewer unplayed games (Dutch C9), then lower standings rank
+        const c4 = (pu.unplayedCount || 0) * 64;
+        const c5 = n - 1 - u;
+        const c6 = n - 1 - u;
+
+   rawEdges.push({
+          u,
+          v: byeVertex,
+          isBye: true,
+          orient: null,
+          gapUnits: 0,
+          vec: [c0, c1, c2a, c3a, 0, c3b, c4, c5, c6]
+        });
+      }
+    }
+
+    // Pass 1: strictly forbid 4+ consecutive identical colours; Pass 2: fallback if needed
+    for (const allowRun4 of [false, true]) {
+      const activeEdges = allowRun4
+        ? rawEdges
+        : rawEdges.filter(e => e.isBye || e.orient.maxRun <= 3);
+
+      if (activeEdges.length < pairCount) continue;
+
+      const TIERS = 9;
+      const maxComp = new Array(TIERS).fill(0);
+      for (let i = 0; i < activeEdges.length; i++) {
+        const vec = activeEdges[i].vec;
+        for (let t = 0; t < TIERS; t++) {
+          if (vec[t] > maxComp[t]) maxComp[t] = vec[t];
+        }
+      }
+
+      const mult = new Array(TIERS);
+      let scale = 1n;
+      const P = BigInt(pairCount);
+      for (let t = TIERS - 1; t >= 0; t--) {
+        mult[t] = scale;
+        scale = scale * (P * BigInt(maxComp[t]) + 1n);
+      }
+
+      let maxEdgeCost = 0n;
+      const edgeCosts = new Array(activeEdges.length);
+      for (let i = 0; i < activeEdges.length; i++) {
+        const vec = activeEdges[i].vec;
+        let cost = 0n;
+        for (let t = 0; t < TIERS; t++) {
+          if (vec[t] !== 0) {
+            cost += BigInt(vec[t]) * mult[t];
+          }
+        }
+        edgeCosts[i] = cost;
+        if (cost > maxEdgeCost) maxEdgeCost = cost;
+      }
+
+      const weightBase = maxEdgeCost + 1n;
+      const weightedEdges = new Array(activeEdges.length);
+      const edgeLookup = new Map();
+
+      for (let i = 0; i < activeEdges.length; i++) {
+        const e = activeEdges[i];
+        weightedEdges[i] = [e.u, e.v, weightBase - edgeCosts[i]];
+        edgeLookup.set(`${e.u}:${e.v}`, e);
+      }
+
+      const mate = maxWeightMatching(numVertices, weightedEdges, tick);
+
+      let perfect = true;
+      for (let v = 0; v < numVertices; v++) {
+        if (mate[v] === -1) {
+          perfect = false;
+          break;
+        }
+      }
+      if (!perfect) continue;
+
+      const pairs = [];
+      let pabId = null;
+      let floatGames = 0;
+      let maxScoreGap = 0;
+      let avoidableImbalance = 0;
+      let newTriples = 0;
+      let newSingles = 0;
+      let run4Violations = 0;
+      let sameHalfCount = 0;
+
+      for (let u = 0; u < numVertices; u++) {
+        const v = mate[u];
+        if (v < u) continue;
+
+        const rec = edgeLookup.get(`${u}:${v}`);
+        if (!rec) {
+          throw fault("INTERNAL", "Matched edge missing from lookup.");
+        }
+
+        if (rec.isBye) {
+          pabId = poolPlayers[u].id;
+          avoidableImbalance += rec.vec[1];
+          continue;
+        }
+
+        const wPlayer = poolPlayers[rec.orient.whiteIdx];
+        const bPlayer = poolPlayers[rec.orient.blackIdx];
+        pairs.push({ whiteId: wPlayer.id, blackId: bPlayer.id });
+
+        if (rec.gapUnits > 0) {
+          floatGames++;
+          const gap = Math.abs(wPlayer.score - bPlayer.score);
+          if (gap > maxScoreGap) maxScoreGap = gap;
+        } else if (useS1S2) {
+          const m = bracketSize[u];
+          const half = Math.floor(m / 2);
+          if ((bracketRank[u] < half) === (bracketRank[v] < half)) {
+            sameHalfCount++;
+          }
+        }
+
+        avoidableImbalance += rec.orient.c1;
+        newTriples += rec.orient.immRun3;
+        newSingles += rec.orient.immSingle;
+        if (rec.orient.maxRun >= 4) run4Violations++;
+      }
+
+      return {
+        pairs,
+        pabId,
+        summary: {
+          poolSize: n,
+          usedRun4Fallback: allowRun4,
+          floatGames,
+          maxScoreGap,
+          avoidableImbalance,
+          newTriples,
+          newSingles,
+          sameHalfCount,
+          run4Violations,
+          brackets: bracketInfo
+        }
+      };
+    }
+
+    return null;
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* ROUND 1 PAIRING                                                          */
+  /* ------------------------------------------------------------------------ */
+
+  function solveRound1(players, context, rng) {
+    const sorted = [...players].sort((a, b) => a.tpn - b.tpn);
+    const n = sorted.length;
+    const pairs = [];
+    let pabId = null;
+    const firstWhite = context.initialColor === "W";
+
+    if (context.bakuActive) {
+      // Baku C.04.7 Round 1: pair GA (higher virtual score) and GB separately
+      const scoreGroups = [];
+      for (const p of sorted) {
+        let g = scoreGroups.find(x => x.score === p.score);
+        if (!g) {
+          g = { score: p.score, list: [] };
+          scoreGroups.push(g);
+        }
+        g.list.push(p);
+      }
+      scoreGroups.sort((a, b) => b.score - a.score);
+
+      for (let gi = 0; gi < scoreGroups.length; gi++) {
+        const list = [...scoreGroups[gi].list];
+        if (list.length % 2 !== 0) {
+          const byePlayer = list.pop();
+          pabId = byePlayer.id;
+        }
+        const half = list.length / 2;
+        for (let i = 0; i < half; i++) {
+          const topGetsWhite = i % 2 === 0 ? firstWhite : !firstWhite;
+          const w = topGetsWhite ? list[i] : list[i + half];
+          const b = topGetsWhite ? list[i + half] : list[i];
+          pairs.push({ whiteId: w.id, blackId: b.id });
+        }
+      }
+
+      return {
+        pairs,
+        pabId,
+        phaseNote: "Round 1 — Baku GA/GB top-half vs. bottom-half"
+      };
+    }
+
+    if (n >= 16) {
+      const k = getGroupABSize(n);
+      const groupA = sorted.slice(0, k);
+      const groupB = sorted.slice(k, 2 * k);
+      let groupC = sorted.slice(2 * k);
+
+      if (groupC.length % 2 !== 0) {
+        groupC = scrambleTail(groupC, Math.min(6, groupC.length), rng);
+        pabId = groupC.pop().id;
+      }
+
+      // Group A vs Group B
+      for (let i = 0; i < k; i++) {
+        const aGetsWhite = i % 2 === 0 ? firstWhite : !firstWhite;
+        const w = aGetsWhite ? groupA[i] : groupB[i];
+        const b = aGetsWhite ? groupB[i] : groupA[i];
+        pairs.push({ whiteId: w.id, blackId: b.id });
+      }
+
+      // Group C top half vs bottom half, starting opposite to Group A
+      const cHalf = groupC.length / 2;
+      for (let i = 0; i < cHalf; i++) {
+        const cTopGetsWhite = i % 2 === 0 ? !firstWhite : firstWhite;
+        const w = cTopGetsWhite ? groupC[i] : groupC[i + cHalf];
+        const b = cTopGetsWhite ? groupC[i + cHalf] : groupC[i];
+        pairs.push({ whiteId: w.id, blackId: b.id });
+      }
+
+      return {
+        pairs,
+        pabId,
+        phaseNote: `Round 1 — A/B/C groups (|A|=|B|=${k}, |C|=${n - 2 * k})`
+      };
+    }
+
+    let list = [...sorted];
+    if (list.length % 2 !== 0) {
+      const bottomSize = Math.ceil(list.length / 2);
+      list = scrambleTail(list, Math.min(6, bottomSize), rng);
+      pabId = list.pop().id;
+    }
+
+    const half = list.length / 2;
+    for (let i = 0; i < half; i++) {
+      const topGetsWhite = i % 2 === 0 ? firstWhite : !firstWhite;
+      const w = topGetsWhite ? list[i] : list[i + half];
+      const b = topGetsWhite ? list[i + half] : list[i];
+      pairs.push({ whiteId: w.id, blackId: b.id });
+    }
+
+    return {
+      pairs,
+      pabId,
+      phaseNote: "Round 1 — Top half vs. bottom half"
+    };
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* MAIN SOLVE ENTRY POINT                                                   */
+  /* ------------------------------------------------------------------------ */
+
+  function solve(input, limits = {}, progress = () => {}) {
+    const started = performance.now();
+    const seconds = Number(limits.seconds ?? 30);
+    const deadline = seconds > 0 ? started + seconds * 1000 : Infinity;
+    const rng = typeof limits.rng === "function" ? limits.rng : Math.random;
+
+    let nodes = 0;
+    function tick() {
+      nodes++;
+      if ((nodes & 255) === 0 && performance.now() >= deadline) {
+        throw fault("LIMIT", "Search time limit exceeded.");
+      }
+    }
+
+    const context = {
+      roundNumber: Number(input.roundNumber),
+      totalRounds: Number(input.totalRounds),
+      winPoints: Number(input.winPoints || 1),
+      initialColor: input.initialColor === "B" ? "B" : "W",
+      initialPlayerCount: Number(
+        input.initialPlayerCount || (input.players ? input.players.length : 0)
+      ),
+      bakuActive: Boolean(input.bakuActive),
+      tieBreakSystem: input.tieBreakSystem || "wnt"
+    };
+
+    if (
+      !Number.isInteger(context.roundNumber) ||
+      !Number.isInteger(context.totalRounds) ||
+      context.roundNumber < 1 ||
+      context.roundNumber > context.totalRounds ||
+      !Array.isArray(input.players)
+    ) {
+      throw fault("INPUT", "Invalid Winther Swiss pairing input.");
+    }
+
+    const players = input.players.map(raw => ({
+      id: String(raw.id),
+      tpn: Number(raw.tpn),
+      name: String(raw.name || ""),
+      rating: Number(raw.rating || 0),
+      score: Number(raw.score || 0),
+      tb1: Number(raw.tb1 || 0),
+      tb2: Number(raw.tb2 || 0),
+      tb3: Number(raw.tb3 || 0),
+      opponents: [...(raw.opponents || [])].map(String),
+      playedColors: [...(raw.playedColors || [])],
+      floats: [...(raw.floats || [])],
+      hadPAB: Boolean(raw.hadPAB),
+      hadUnplayedWin: Boolean(raw.hadUnplayedWin),
+      unplayedCount: Number(raw.unplayedCount || 0)
+    }));
+
+    const byId = new Map(players.map(p => [p.id, p]));
+    const remAfter = Math.max(0, context.totalRounds - context.roundNumber);
+
+    let pairs = [];
+    let pabId = null;
+    let trace = [];
+
+    if (players.length === 0) {
+      return {
+        engineVersion: VERSION,
+        pairs: [],
+        pabId: null,
+        trace: [],
+        stats: { nodes, elapsedMs: performance.now() - started }
+      };
+    }
+
+    if (players.length === 1) {
+      if (players[0].hadPAB || players[0].hadUnplayedWin) {
+        throw fault(
+          "NO_LEGAL_COMPLETION",
+          "Only one player remains and they already received a bye."
+        );
+      }
+      return {
+        engineVersion: VERSION,
+        pairs: [],
+        pabId: players[0].id,
+        trace: [{ note: "Single remaining player awarded PAB." }],
+        stats: { nodes, elapsedMs: performance.now() - started }
+      };
+    }
+
+    const allPristine =
+      context.roundNumber === 1 &&
+      players.every(p => p.opponents.length === 0 && p.playedColors.length === 0);
+
+    if (allPristine) {
+      const r1 = solveRound1(players, context, rng);
+      pairs = r1.pairs;
+      pabId = r1.pabId;
+      trace.push({
+        phase: r1.phaseNote,
+        pairCount: pairs.length,
+        pabTpn: pabId ? byId.get(pabId).tpn : null
+      });
+    } else if (
+      context.roundNumber === 2 &&
+      !context.bakuActive &&
+      context.initialPlayerCount >= 16
+    ) {
+      progress({
+        phase: "Solving Round 2 A+B and C pools via Weighted Blossom",
+        nodes,
+        elapsedMs: performance.now() - started
+      });
+
+      const abCutoff = 2 * getGroupABSize(context.initialPlayerCount);
+      const poolAB = shuffleArray(
+        players.filter(p => p.tpn <= abCutoff),
+        rng
+      ).sort((a, b) => b.score - a.score);
+      const poolCRaw = players.filter(p => p.tpn > abCutoff);
+
+      if (poolAB.length % 2 !== 0 && poolAB.length > 0) {
+        poolCRaw.push(poolAB.pop());
+      }
+
+      const poolC = shuffleArray(poolCRaw, rng).sort(
+        (a, b) => b.score - a.score
+      );
+
+      const resAB = solveWeightedPool(
+        poolAB,
+        { remAfter, useS1S2: false },
+        tick
+      );
+      const resC = solveWeightedPool(
+        poolC,
+        { remAfter, useS1S2: false },
+        tick
+      );
+
+      if (resAB !== null && resC !== null) {
+        pairs = [...resAB.pairs, ...resC.pairs];
+        pabId = resAB.pabId || resC.pabId || null;
+        trace.push(
+          { phase: "Round 2 — Pool A+B (Weighted Blossom)", ...resAB.summary },
+          { phase: "Round 2 — Pool C (Weighted Blossom)", ...resC.summary }
+        );
+      } else {
+        const merged = shuffleArray(players, rng).sort(
+          (a, b) => b.score - a.score
+        );
+        const resAll = solveWeightedPool(
+          merged,
+          { remAfter, useS1S2: false },
+          tick
+        );
+        if (!resAll) {
+          throw fault(
+            "NO_LEGAL_COMPLETION",
+            "No rematch-free pairing could be found for Round 2."
+          );
+        }
+        pairs = resAll.pairs;
+        pabId = resAll.pabId;
+        trace.push({
+          phase: "Round 2 — Combined Pool Fallback (Weighted Blossom)",
+          ...resAll.summary
+        });
+      }
+    } else if (context.roundNumber === 2 && !context.bakuActive) {
+      const shuffled = shuffleArray(players, rng).sort(
+        (a, b) => b.score - a.score
+      );
+      const res = solveWeightedPool(
+        shuffled,
+        { remAfter, useS1S2: false },
+        tick
+      );
+      if (!res) {
+        throw fault(
+          "NO_LEGAL_COMPLETION",
+          "No rematch-free pairing could be found for Round 2."
+        );
+      }
+      pairs = res.pairs;
+      pabId = res.pabId;
+      trace.push({
+        phase: "Round 2 — Shuffled Score Groups (Weighted Blossom)",
+        ...res.summary
+      });
+    } else {
+      progress({
+        phase: `Solving Round ${context.roundNumber} via Global Weighted Blossom`,
+        nodes,
+        elapsedMs: performance.now() - started
+      });
+
+      const ranked = [...players].sort(compareRankedPlayers);
+      const res = solveWeightedPool(
+        ranked,
+        { remAfter, useS1S2: true },
+        tick
+      );
+      if (!res) {
+        throw fault(
+          "NO_LEGAL_COMPLETION",
+          `No legal pairing without repeated opponents or double byes exists for Round ${context.roundNumber}.`
+        );
+      }
+      pairs = res.pairs;
+      pabId = res.pabId;
+      trace.push({
+        phase: `Round ${context.roundNumber} — Global Weighted Blossom (Soft S1/S2 + Disruption Rotation)`,
+        tieBreakSystem: context.tieBreakSystem,
+        pabTpn: pabId ? byId.get(pabId).tpn : null,
+        ...res.summary
+      });
+    }
+
+    // Board ordering (preserve A/B then C order in native Round 1 & 2,
+    // sort by standings/score in Round 3+ and Baku rounds)
+    if (context.roundNumber >= 3 || context.bakuActive) {
+      pairs.sort((first, second) => {
+        const fw = byId.get(first.whiteId);
+        const fb = byId.get(first.blackId);
+        const sw = byId.get(second.whiteId);
+        const sb = byId.get(second.blackId);
+
+        const fHigh = compareRankedPlayers(fw, fb) <= 0 ? fw : fb;
+        const sHigh = compareRankedPlayers(sw, sb) <= 0 ? sw : sb;
+
+        return (
+          sHigh.score - fHigh.score ||
+          (sw.score + sb.score) - (fw.score + fb.score) ||
+          compareRankedPlayers(fHigh, sHigh)
+        );
+      });
+    }
+
+    // Final integrity verification
+    const covered = new Set();
+    for (const pair of pairs) {
+      if (
+        !byId.has(pair.whiteId) ||
+        !byId.has(pair.blackId) ||
+        pair.whiteId === pair.blackId ||
+        covered.has(pair.whiteId) ||
+        covered.has(pair.blackId)
+      ) {
+        throw fault("INTERNAL", "Duplicate or invalid player in final pairs.");
+      }
+      const w = byId.get(pair.whiteId);
+      const b = byId.get(pair.blackId);
+      if (w.opponents.includes(b.id) || b.opponents.includes(w.id)) {
+        throw fault("INTERNAL", "Rematch detected in final pairs.");
+      }
+      covered.add(pair.whiteId);
+      covered.add(pair.blackId);
+    }
+
+    if (pabId !== null) {
+      if (!byId.has(pabId) || covered.has(pabId)) {
+        throw fault("INTERNAL", "Invalid or duplicate PAB assignment.");
+      }
+      const pabP = byId.get(pabId);
+      if (pabP.hadPAB || pabP.hadUnplayedWin) {
+        throw fault("INTERNAL", "Ineligible PAB recipient.");
+      }
+      covered.add(pabId);
+    }
+
+    if (covered.size !== players.length) {
+      throw fault("INTERNAL", "Incomplete player coverage.");
+    }
+
+    return {
+      engineVersion: VERSION,
+      pairs,
+      pabId,
+      trace,
+      stats: {
+        nodes,
+        elapsedMs: performance.now() - started
+      }
+    };
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* BUILT-IN REGRESSION TEST SUITE                                           */
+  /* ------------------------------------------------------------------------ */
+
+  function selfTest(progress = () => {}) {
+    const passed = [];
+
+    function check(cond, msg) {
+      if (!cond) throw new Error(msg);
+    }
+
+    function test(name, fn) {
+      progress({ phase: "Test: " + name, nodes: 0, elapsedMs: 0 });
+      fn();
+      passed.push(name);
+    }
+
+    test("Weighted Blossom: non-bipartite nested odd cycles", () => {
+      // 6 vertices forming two triangles connected by bridge (2,3)
+      // Optimal perfect matching must pick (0,1), (2,3), (4,5) = 10+50+10 = 70
+      const edges = [
+        [0, 1, 10n],
+        [1, 2, 40n],
+        [0, 2, 40n],
+        [2, 3, 50n],
+        [3, 4, 40n],
+        [3, 5, 40n],
+        [4, 5, 10n]
+      ];
+      const mate = maxWeightMatching(6, edges);
+      check(mate[0] === 1 && mate[1] === 0, "Expected 0-1");
+      check(mate[2] === 3 && mate[3] === 2, "Expected 2-3");
+      check(mate[4] === 5 && mate[5] === 4, "Expected 4-5");
+    });
+
+    test("Weighted Blossom: minimum-cost perfect matching over K6", () => {
+      // Exact brute-force comparison on 6-vertex complete graph
+      const weights = [
+        [0, 1, 17n], [0, 2, 3n], [0, 3, 29n], [0, 4, 11n], [0, 5, 23n],
+        [1, 2, 19n], [1, 3, 5n], [1, 4, 31n], [1, 5, 7n],
+        [2, 3, 13n], [2, 4, 2n], [2, 5, 27n],
+        [3, 4, 21n], [3, 5, 9n],
+        [4, 5, 15n]
+      ];
+      const wMap = new Map();
+      for (const [u, v, w] of weights) {
+        wMap.set(`${u}:${v}`, w);
+        wMap.set(`${v}:${u}`, w);
+      }
+
+      const mate = maxWeightMatching(6, weights);
+      let got = 0n;
+      for (let u = 0; u < 6; u++) {
+        check(mate[u] !== -1 && mate[mate[u]] === u, "Invalid perfect matching");
+        if (u < mate[u]) got += wMap.get(`${u}:${mate[u]}`);
+      }
+
+      // Brute-force all 15 perfect matchings of K6
+      let best = -1n;
+      const used = new Uint8Array(6);
+      function brute(acc) {
+        let u = -1;
+        for (let i = 0; i < 6; i++) if (!used[i]) { u = i; break; }
+        if (u === -1) {
+          if (acc > best) best = acc;
+          return;
+        }
+        used[u] = 1;
+        for (let v = u + 1; v < 6; v++) {
+          if (used[v]) continue;
+          used[v] = 1;
+          brute(acc + wMap.get(`${u}:${v}`));
+          used[v] = 0;
+        }
+        used[u] = 0;
+      }
+      brute(0n);
+      check(got === best, `Expected optimal weight ${best}, got ${got}`);
+    });
+
+    test("Block-colour DP: prefers 2-block continuation & perfect even balance", () => {
+      const s = getColorStats(["W"]);
+      const eW = evalPlayerColor(s, "W", 6); // 8-round tournament, R2
+      const eB = evalPlayerColor(s, "B", 6);
+      check(eW.balUnits === 0 && eW.tripleUnits === 0 && eW.singleCost === 0,
+        "Expected WW in R2 of 8-round event to achieve 0 penalty");
+      check(eB.singleCost > 0, "Expected WB in R2 of 8-round event to incur single penalty");
+    });
+
+    test("Disruption rotation: rotates unavoidable 1-block away from previously disrupted player", () => {
+      // Round 3 of 7-round tournament (remAfter = 4), 4 players all on 1.0 pt.
+      // Three players prefer B next and one prefers W next -> unavoidable colour skew!
+      // Specifically:
+      // P1: ["W","B"] (diff 0, runLen 1, closedSingles=1 -> D=1; wants B to complete BB)
+      // P2: ["B"]     (after R1 bye -> diff -1, runLen 1, D=0; wants B to complete BB)
+      // Wait: make all 4 players want W except 0 wanting B, with identical DP delta:
+      // Round 4 of 7-round tournament (remAfter = 3):
+      // P1: ["W","B","W"] -> diff +1, last W, runLen 1, D=2 (two closed 1-blocks!)
+      // P2: ["W","W","B"] -> diff +1, last B, runLen 1, D=0 (clean!)
+      // Make 4 players all with diff=+1, last=W, runLen=1 -> all 4 want W (2 must get B = 1-block!)
+      // P1, P2 already have D=2 (played W,B,W); P3, P4 have D=0 (played B,W,W? no, runLen 1 with D=0 is ["W"] after 2 unplayed, or ["B","B","W"] diff -1).
+      // Use ["B","W","W"] vs ["W","B","W"]? Better: Round 5 of 8 (remAfter=3):
+      // Clean player: ["B","B","W"] (diff -1, last W, runLen 1, D=0) -> wants W (evalW=0, evalB=11+10=21? Wait diff=-2).
+      // Actually identical colour state (diff=0, last=W, runLen=1) in Round 6 of 8 (remAfter=2):
+      // Clean: ["W","W","B","B","W"] -> diff +1, last W, runLen 1, D=0!
+      // Disrupted: ["W","B","W","B","W"] -> diff +1, last W, runLen 1, D=4!
+      // Both have IDENTICAL (diff=+1, last=W, runLen=1) -> IDENTICAL evalW and evalB!
+      // All 4 players have (diff=+1, last=W, runLen=1): 2 MUST get White, 2 MUST get Black (disruption)!
+      // Rotation MUST give White to the two disrupted players (P1, P2) and Black to the two clean players (P3, P4)!
+      const input = {
+        roundNumber: 6,
+        totalRounds: 8,
+        winPoints: 1,
+        initialColor: "W",
+        players: [
+          { id: "P1", tpn: 1, score: 3, playedColors: ["W","B","W","B","W"], opponents: [] },
+          { id: "P2", tpn: 2, score: 3, playedColors: ["W","B","W","B","W"], opponents: [] },
+          { id: "P3", tpn: 3, score: 3, playedColors: ["W","W","B","B","W"], opponents: [] },
+          { id: "P4", tpn: 4, score: 3, playedColors: ["W","W","B","B","W"], opponents: [] }
+        ]
+      };
+      const res = solve(input, { seconds: 5 });
+      const whites = new Set(res.pairs.map(p => p.whiteId));
+      check(whites.has("P1") && whites.has("P2"),
+        "Expected previously disrupted P1 & P2 to keep W while clean P3 & P4 absorb the 1-block");
+    });
+
+    test("Soft S1 vs S2: clean Dutch-style slide on balanced tiebreak-ordered bracket", () => {
+      // 6 players on 2.0 pts in Round 5 of 8 (remAfter = 3):
+      // Top half (S1: P1, P2, P3) want W (WW BB? no: BB -> want W);
+      // Bottom half (S2: P4, P5, P6) want B (WW -> want B).
+      const input = {
+        roundNumber: 5,
+        totalRounds: 8,
+        winPoints: 1,
+        initialColor: "W",
+        players: [
+          { id: "P1", tpn: 1, score: 2, tb1: 60, playedColors: ["W","W","B","B"], opponents: [] },
+          { id: "P2", tpn: 2, score: 2, tb1: 50, playedColors: ["W","W","B","B"], opponents: [] },
+          { id: "P3", tpn: 3, score: 2, tb1: 40, playedColors: ["W","W","B","B"], opponents: [] },
+          { id: "P4", tpn: 4, score: 2, tb1: 30, playedColors: ["B","B","W","W"], opponents: [] },
+          { id: "P5", tpn: 5, score: 2, tb1: 20, playedColors: ["B","B","W","W"], opponents: [] },
+          { id: "P6", tpn: 6, score: 2, tb1: 10, playedColors: ["B","B","W","W"], opponents: [] }
+        ]
+      };
+      const res = solve(input, { seconds: 5 });
+      const pairKey = res.pairs
+        .map(p => [p.whiteId, p.blackId].sort().join("-"))
+        .sort()
+        .join(",");
+      check(pairKey === "P1-P4,P2-P5,P3-P6",
+        "Expected exact S1 vs S2 slide P1-P4, P2-P5, P3-P6, got " + pairKey);
+    });
+
+    test("Baku acceleration Round 1 (16 players: GA 1-8 and GB 9-16)", () => {
+      const players = Array.from({ length: 16 }, (_, i) => ({
+        id: "B" + (i + 1),
+        tpn: i + 1,
+        rating: 2500 - i * 20,
+        score: i < 8 ? 1 : 0,
+        opponents: [],
+        playedColors: [],
+        floats: []
+      }));
+      const res = solve({
+        roundNumber: 1,
+        totalRounds: 8,
+        winPoints: 1,
+        initialColor: "W",
+        bakuActive: true,
+        players
+      }, { seconds: 5 });
+      check(res.pairs.length === 8, "Expected 8 boards");
+      check(res.pairs[0].whiteId === "B1" && res.pairs[0].blackId === "B5",
+        "Expected B1 vs B5 on board 1");
+      check(res.pairs[4].whiteId === "B9" && res.pairs[4].blackId === "B13",
+        "Expected B9 vs B13 on board 5");
+    });
+
+    test("Odd player scalability: 61 and 101 players across 5 rounds (zero stalls)", () => {
+      for (const count of [61, 101]) {
+        // Deterministic PRNG for reproducible testing
+        let seed = count * 12345;
+        const rng = () => {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+
+        const players = Array.from({ length: count }, (_, i) => ({
+          id: "P" + (i + 1),
+          tpn: i + 1,
+          rating: 2600 - i * 8,
+          score: 0,
+          tb1: 0,
+          tb2: 0,
+          tb3: 0,
+          opponents: [],
+          playedColors: [],
+          floats: [],
+          hadPAB: false,
+          hadUnplayedWin: false,
+          unplayedCount: 0
+        }));
+        const byId = new Map(players.map(p => [p.id, p]));
+
+        for (let r = 1; r <= 5; r++) {
+          const res = solve({
+            roundNumber: r,
+            totalRounds: 7,
+            winPoints: 1,
+            initialColor: "W",
+            initialPlayerCount: count,
+            players
+          }, { seconds: 5, rng });
+
+          check(res.pairs.length === (count - 1) / 2, `Expected ${(count - 1) / 2} boards`);
+          check(res.pabId !== null, "Expected PAB for odd player count");
+
+          for (const pair of res.pairs) {
+            const w = byId.get(pair.whiteId);
+            const b = byId.get(pair.blackId);
+            w.floats.push(w.score > b.score ? "D" : w.score < b.score ? "U" : "-");
+            b.floats.push(b.score > w.score ? "D" : b.score < w.score ? "U" : "-");
+            const roll = rng();
+            const sw = roll < 0.45 ? 1 : roll < 0.7 ? 0.5 : 0;
+            w.score += sw;
+            b.score += 1 - sw;
+            w.opponents.push(b.id);
+            b.opponents.push(w.id);
+            w.playedColors.push("W");
+            b.playedColors.push("B");
+          }
+
+          const byeP = byId.get(res.pabId);
+          byeP.score += 1;
+          byeP.hadPAB = true;
+          byeP.unplayedCount++;
+          byeP.floats.push("-");
+        }
+      }
+    });
+
+    test("Full 8-round 60-player tournament: perfect CB = 0 for all players", () => {
+      let seed = 20261202;
+      const rng = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+
+      const players = Array.from({ length: 60 }, (_, i) => ({
+        id: "P" + (i + 1),
+        tpn: i + 1,
+        rating: 2400 - i * 12,
+        score: 0,
+        tb1: 0,
+        tb2: 0,
+        tb3: 0,
+        opponents: [],
+        playedColors: [],
+        floats: [],
+        hadPAB: false,
+        hadUnplayedWin: false,
+        unplayedCount: 0
+      }));
+      const byId = new Map(players.map(p => [p.id, p]));
+
+      for (let r = 1; r <= 8; r++) {
+        const res = solve({
+          roundNumber: r,
+          totalRounds: 8,
+          winPoints: 1,
+          initialColor: "W",
+          initialPlayerCount: 60,
+          players
+        }, { seconds: 5, rng });
+
+        check(res.pairs.length === 30, "Expected 30 boards");
+
+        for (const pair of res.pairs) {
+          const w = byId.get(pair.whiteId);
+          const b = byId.get(pair.blackId);
+          w.floats.push(w.score > b.score ? "D" : w.score < b.score ? "U" : "-");
+          b.floats.push(b.score > w.score ? "D" : b.score < w.score ? "U" : "-");
+          const roll = rng();
+          const sw = roll < 0.42 ? 1 : roll < 0.72 ? 0.5 : 0;
+          w.score += sw;
+          b.score += 1 - sw;
+          w.opponents.push(b.id);
+          b.opponents.push(w.id);
+          w.playedColors.push("W");
+          b.playedColors.push("B");
+        }
+      }
+
+      for (const p of players) {
+        const st = getColorStats(p.playedColors);
+        check(st.diff === 0, `Expected CB = 0 for ${p.id}, got ${st.diff} (${p.playedColors.join("")})`);
+        check(st.closedFourPlus === 0 && st.runLen < 4,
+          `Unexpected 4+ colour run for ${p.id}: ${p.playedColors.join("")}`);
+      }
+    });
+
+    return { passed: passed.length, tests: passed };
+  }
+
+  return {
+    VERSION,
+    solve,
+    selfTest,
+    getColorStats,
+    maxWeightMatching
+  };
+}
+
+/* ========================================================================== */
+/* APPLICATION DATA AND STATE                                                 */
+/* ========================================================================== */
+
+const Core = WintherSwissCore();
+
+const STORAGE_KEY = "winther_swiss_2026_tournament_v1";
+const TAB_STORAGE_KEY = "winther_swiss_tab";
+
+const TITLE_WEIGHTS = {
+  GM: 8,
+  IM: 7,
+  WGM: 6,
+  FM: 5,
+  WIM: 4,
+  CM: 3,
+  WFM: 2,
+  WCM: 1,
+  "": 0
+};
+
+const STATUSES = [
+  "pair",
+  "unplayed-zero",
+  "unplayed-draw",
+  "unplayed-win"
+];
+
+const RESULTS = [
+  "1-0",
+  "½-½",
+  "0-1",
+  "1-0F",
+  "0-1F",
+  "0-0F"
+];
+
+const PLAYED_RESULTS = new Set(["1-0", "½-½", "0-1"]);
+
+let tournament = emptyTournament();
+let currentTab = "setup";
+let job = null;
+let playersById = new Map();
+
+function rebuildPlayersIndex() {
+  playersById = new Map(tournament.players.map(player => [player.id, player]));
+}
+
+function $(id) {
+  return document.getElementById(id);
+}
+
+function emptyTournament() {
+  return {
+    formatVersion: 1,
+    engineVersion: Core.VERSION,
+    name: "Winther Swiss Open 2026",
+    totalRounds: 8,
+    initialColor: "W",
+    winPoints: 1,
+    drawPoints: 0.5,
+    lossPoints: 0,
+    pabPoints: 1,
+    bakuPoints: 0,
+    bakuLastGaTpn: 0,
+    tieBreakSystem: "wnt",
+    trfCity: "",
+    trfFederation: "",
+    trfChiefArbiter: "",
+    settingsFrozen: false,
+    listClosed: false,
+    highestPairedRound: 0,
+    currentRound: 0,
+    players: [],
+    rounds: [],
+    activePairings: [],
+    activeAudit: null
+  };
+}
+
+function normalizeTournament(data) {
+  if (!data || !Array.isArray(data.players)) {
+    throw new Error("Invalid tournament data.");
+  }
+
+  const normalized = {
+    ...emptyTournament(),
+    ...data
+  };
+
+  normalized.players = data.players.map(player => {
+    const rawRating = Number(player.rating);
+    const rating =
+      Number.isFinite(rawRating) && rawRating >= 0 && rawRating <= 9999
+        ? Math.floor(rawRating)
+        : 0;
+
+    return {
+      ...player,
+      id: String(player.id || makeId()),
+      tpn: Number(player.tpn || 0),
+      name: String(player.name || "").trim(),
+      rating,
+      title: String(player.title || "").toUpperCase(),
+      sex: /^(m|w)$/i.test(String(player.sex || "").trim())
+        ? String(player.sex).trim().toLowerCase()
+        : "",
+      federation: String(player.federation || "")
+        .trim()
+        .toUpperCase()
+        .slice(0, 3),
+      fideId: String(player.fideId || "")
+        .trim()
+        .replace(/\D+/g, "")
+        .slice(0, 11),
+      birthDate: String(player.birthDate || "")
+        .trim()
+        .replace(/-/g, "/")
+        .slice(0, 10),
+      active: player.active !== false,
+      nextRoundStatus: STATUSES.includes(player.nextRoundStatus)
+        ? player.nextRoundStatus
+        : "pair"
+    };
+  });
+
+  normalized.rounds = Array.isArray(data.rounds) ? data.rounds : [];
+  normalized.activePairings = Array.isArray(data.activePairings)
+    ? data.activePairings
+    : [];
+  normalized.tieBreakSystem =
+    data.tieBreakSystem === "fide" ? "fide" : "wnt";
+  normalized.trfCity = String(data.trfCity || "").trim();
+  normalized.trfFederation = String(data.trfFederation || "").trim();
+  normalized.trfChiefArbiter = String(data.trfChiefArbiter || "").trim();
+  normalized.bakuPoints = Number(data.bakuPoints) > 0 ? 1 : 0;
+  const rawGaTpn = Number(data.bakuLastGaTpn || 0);
+  normalized.bakuLastGaTpn =
+    Number.isInteger(rawGaTpn) && rawGaTpn > 0 ? rawGaTpn : 0;
+  normalized.engineVersion = Core.VERSION;
+
+  return normalized;
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[ch]);
+}
+
+function message(text, type = "") {
+  $("message").className = "notice no-print" + (type ? " " + type : "");
+  $("message").textContent = text;
+}
+
+function guarded(fn) {
+  try {
+    return fn();
+  } catch (error) {
+    console.error(error);
+    message(error.message, "error");
+  }
+}
+
+function requireIdle(requireNoPending = false) {
+  if (job) {
+    throw new Error("A pairing calculation is in progress.");
+  }
+  if (requireNoPending && tournament.activePairings.length) {
+    throw new Error(
+      "A round is currently active. Confirm or cancel before altering players."
+    );
+  }
+}
+
+function numberValue(value, label, min, max, integer = false) {
+  const number = Number(value);
+  if (
+    !Number.isFinite(number) ||
+    number < min ||
+    number > max ||
+    (integer && !Number.isSafeInteger(number))
+  ) {
+    throw new Error("Invalid " + label);
+  }
+  return number;
+}
+
+function makeId() {
+  return "P_" + Math.random().toString(36).slice(2, 10);
+}
+
+function makePlayer(name, rating, title = "") {
+  const cleanName = String(name || "").trim();
+  if (!cleanName) {
+    throw new Error("A player name is required.");
+  }
+
+  const raw = rating === "" || rating === null || rating === undefined ? 0 : rating;
+  const parsedRating = numberValue(raw, "rating", 0, 9999, true);
+
+  return {
+    id: makeId(),
+    tpn: 0,
+    name: cleanName,
+    rating: parsedRating,
+    title: String(title || "").trim().toUpperCase(),
+    sex: "",
+    federation: "",
+    fideId: "",
+    birthDate: "",
+    active: true,
+    nextRoundStatus: "pair"
+  };
+}
+
+function assignTPNs(target = tournament) {
+  const collator = new Intl.Collator("en", { sensitivity: "base" });
+
+  target.players.sort(
+    (a, b) =>
+      (b.rating || 0) - (a.rating || 0) ||
+      (TITLE_WEIGHTS[b.title] || 0) - (TITLE_WEIGHTS[a.title] || 0) ||
+      collator.compare(a.name, b.name)
+  );
+
+  target.players.forEach((player, index) => {
+    player.tpn = index + 1;
+  });
+}
+
+function tournamentStarted(target = tournament) {
+  return (
+    target.highestPairedRound > 0 ||
+    target.rounds.length > 0 ||
+    target.activePairings.length > 0
+  );
+}
+
+function tournamentComplete(target = tournament) {
+  return (
+    target.rounds.length >= target.totalRounds &&
+    target.activePairings.length === 0
+  );
+}
+
+function bakuAllowedForScoring(target = tournament) {
+  return (
+    target.winPoints === 2 * target.drawPoints &&
+    target.lossPoints === 0
+  );
+}
+
+function bakuVirtualPointsForRound(roundNumber, target = tournament) {
+  if (!target.bakuPoints || !bakuAllowedForScoring(target)) {
+    return 0;
+  }
+  const acceleratedRounds = Math.ceil(target.totalRounds / 2);
+  if (roundNumber > acceleratedRounds) {
+    return 0;
+  }
+  const fullRounds = Math.ceil(acceleratedRounds / 2);
+  return roundNumber <= fullRounds ? target.winPoints : target.winPoints / 2;
+}
+
+function computeBakuLastGaTpn(playersList) {
+  if (!playersList.length) return 0;
+  const sorted = [...playersList].sort((a, b) => a.tpn - b.tpn);
+  const gaCount = Math.min(2 * Math.ceil(sorted.length / 4), sorted.length);
+  return sorted[gaCount - 1].tpn;
+}
+
+function preparePairingPlayers(toPair, roundNumber, tiebreaks) {
+  const virtualPoints = bakuVirtualPointsForRound(roundNumber);
+  const lastGaTpn =
+    virtualPoints > 0
+      ? (
+          roundNumber === 1 || !tournament.bakuLastGaTpn
+            ? computeBakuLastGaTpn(
+                roundNumber === 1 ? toPair : tournament.players
+              )
+            : tournament.bakuLastGaTpn
+        )
+      : 0;
+
+  const useWnt = tournament.tieBreakSystem === "wnt";
+  const cloned = toPair.map(player => {
+    const tb = tiebreaks.get(player.id) || { wnt: 0, bh1: 0, sb: 0, bh: 0 };
+    const copy = {
+      id: player.id,
+      tpn: player.tpn,
+      name: player.name,
+      rating: player.rating,
+      score: player.score,
+      tb1: useWnt ? tb.wnt : tb.bh1,
+      tb2: useWnt ? tb.bh1 : tb.sb,
+      tb3: useWnt ? tb.sb : tb.bh,
+      opponents: [...player.opponents],
+      playedColors: [...player.playedColors],
+      floats: [...player.floats],
+      hadPAB: player.hadPAB,
+      hadUnplayedWin: player.hadUnplayedWin,
+      unplayedCount: player.unplayedCount
+    };
+
+    if (virtualPoints > 0 && lastGaTpn > 0 && copy.tpn <= lastGaTpn) {
+      copy.score += virtualPoints;
+    }
+
+    return copy;
+  });
+
+  return {
+    players: cloned,
+    bakuInfo:
+      virtualPoints > 0 && lastGaTpn > 0
+        ? { virtualPoints, lastGaTpn }
+        : null
+  };
+}
+
+function renderPabOptions(winPoints, drawPoints, selectedValue) {
+  const options = [
+    [winPoints, `${winPoints} (standard)`],
+    [drawPoints, `${drawPoints === 0.5 ? "½" : drawPoints} (deprecated by FIDE)`],
+    [0, "0 (deprecated by FIDE)"]
+  ];
+
+  const selected = Number(selectedValue);
+  if (
+    Number.isFinite(selected) &&
+    !options.some(([v]) => v === selected)
+  ) {
+    options.splice(1, 0, [selected, `${selected} (deprecated by FIDE)`]);
+  }
+
+  $("tPab").innerHTML = options
+    .map(([val, label]) => `<option value="${val}">${label}</option>`)
+    .join("");
+  $("tPab").value = String(selectedValue);
+}
+
+/* ========================================================================== */
+/* RESULTS AND STATE REBUILDING                                               */
+/* ========================================================================== */
+
+function resultPoints(result, target = tournament) {
+  if (result === "1-0" || result === "1-0F") {
+    return [target.winPoints, target.lossPoints];
+  }
+  if (result === "0-1" || result === "0-1F") {
+    return [target.lossPoints, target.winPoints];
+  }
+  if (result === "½-½") {
+    return [target.drawPoints, target.drawPoints];
+  }
+  return [target.lossPoints, target.lossPoints];
+}
+
+function rebuildState(target = tournament) {
+  const completedRounds = target.rounds.length;
+  const map = new Map();
+
+  for (const player of target.players) {
+    player.score = 0;
+    player.opponents = [];
+    player.playedOpponents = [];
+    player.playedColors = [];
+    player.roundColors = new Array(completedRounds).fill("-");
+    player.floats = new Array(completedRounds).fill("-");
+    player.hadPAB = false;
+    player.hadUnplayedWin = false;
+    player.unplayedCount = completedRounds;
+    map.set(player.id, player);
+  }
+
+  target.rounds.forEach((round, roundIndex) => {
+    const before = new Map(
+      target.players.map(player => [player.id, player.score])
+    );
+
+    for (const record of round.pairings) {
+      if (record.kind === "pab") {
+        const player = map.get(record.pabId);
+        if (player) {
+          player.score += record.awardedPoints;
+          player.hadPAB = true;
+        }
+        continue;
+      }
+
+      if (record.kind === "unplayed") {
+        const player = map.get(record.unplayedId);
+        if (player) {
+          player.score += record.awardedPoints;
+          if (record.awardedPoints === target.winPoints) {
+            player.hadUnplayedWin = true;
+          }
+        }
+        continue;
+      }
+
+      const white = map.get(record.whiteId);
+      const black = map.get(record.blackId);
+      if (!white || !black) continue;
+
+      const [whitePoints, blackPoints] = resultPoints(record.result, target);
+
+      // Forfeits still prevent rematches in standard Swiss, while adding no played color
+      white.opponents.push(black.id);
+      black.opponents.push(white.id);
+
+      if (PLAYED_RESULTS.has(record.result)) {
+        white.playedOpponents.push(black.id);
+        black.playedOpponents.push(white.id);
+        white.playedColors.push("W");
+        black.playedColors.push("B");
+        white.roundColors[roundIndex] = "W";
+        black.roundColors[roundIndex] = "B";
+        white.unplayedCount--;
+        black.unplayedCount--;
+
+        const wBefore = before.get(white.id);
+        const bBefore = before.get(black.id);
+        if (wBefore > bBefore) {
+          white.floats[roundIndex] = "D";
+          black.floats[roundIndex] = "U";
+        } else if (bBefore > wBefore) {
+          white.floats[roundIndex] = "U";
+          black.floats[roundIndex] = "D";
+        }
+      } else {
+        if (whitePoints === target.winPoints) white.hadUnplayedWin = true;
+        if (blackPoints === target.winPoints) black.hadUnplayedWin = true;
+      }
+
+      white.score += whitePoints;
+      black.score += blackPoints;
+    }
+  });
+}
+
+/* ========================================================================== */
+/* TIE-BREAKS: WNT + FIDE (BH-1 / SB / BH)                                    */
+/* ========================================================================== */
+
+function calculateTiebreaks(target = tournament) {
+  const completedRounds = target.rounds.length;
+
+  const histories = new Map(
+    target.players.map(player => [
+      player.id,
+      Array.from({ length: completedRounds }, () => ({
+        type: "requested",
+        award: target.lossPoints,
+        opponentId: null,
+        vur: true
+      }))
+    ])
+  );
+
+  function setEntry(id, roundIndex, entry) {
+    const history = histories.get(id);
+    if (history) history[roundIndex] = entry;
+  }
+
+  target.rounds.forEach((round, roundIndex) => {
+    for (const record of round.pairings) {
+      if (record.kind === "pab") {
+        setEntry(record.pabId, roundIndex, {
+          type: "bye",
+          award: record.awardedPoints,
+          opponentId: null,
+          vur: false
+        });
+        continue;
+      }
+
+      if (record.kind === "unplayed") {
+        const full = record.awardedPoints === target.winPoints;
+        setEntry(record.unplayedId, roundIndex, {
+          type: full ? "bye" : "requested",
+          award: record.awardedPoints,
+          opponentId: null,
+          vur: !full
+        });
+        continue;
+      }
+
+      const [whiteAward, blackAward] = resultPoints(record.result, target);
+      const played = PLAYED_RESULTS.has(record.result);
+
+      setEntry(record.whiteId, roundIndex, {
+        type: played ? "played" : "forfeit",
+        award: whiteAward,
+        opponentId: record.blackId,
+        vur: !played && whiteAward === target.lossPoints
+      });
+
+      setEntry(record.blackId, roundIndex, {
+        type: played ? "played" : "forfeit",
+        award: blackAward,
+        opponentId: record.whiteId,
+        vur: !played && blackAward === target.lossPoints
+      });
+    }
+  });
+
+  const actualScores = new Map();
+  const adjustedScores = new Map();
+
+  for (const player of target.players) {
+    const history = histories.get(player.id);
+    const actual = history.reduce((sum, entry) => sum + entry.award, 0);
+    actualScores.set(player.id, actual);
+
+    let adjusted = actual;
+    let laterNonVUR = false;
+    for (let r = history.length - 1; r >= 0; r--) {
+      const entry = history[r];
+      if (entry.type === "requested" && !laterNonVUR) {
+        adjusted += target.drawPoints - entry.award;
+      }
+      if (!entry.vur) laterNonVUR = true;
+    }
+    adjustedScores.set(player.id, adjusted);
+  }
+
+  const dummyCap = target.drawPoints * target.totalRounds;
+  const maxPossibleScore = completedRounds * target.winPoints;
+  const values = new Map();
+
+  for (const player of target.players) {
+    const history = histories.get(player.id);
+    const ownScore = actualScores.get(player.id);
+
+    let buchholz = 0;
+    let sonnebornBerger = 0;
+    let wntSum = 0;
+    const contributions = [];
+
+    for (let r = 0; r < history.length; r++) {
+      const entry = history[r];
+      let opponentScore;
+
+      if (entry.type === "played") {
+        opponentScore = adjustedScores.get(entry.opponentId);
+
+        // WNT uses actual opponent score and normalized result share
+        if (maxPossibleScore > 0) {
+          const oppActual = actualScores.get(entry.opponentId) || 0;
+          const ratio = oppActual / maxPossibleScore;
+          const resNorm =
+            target.winPoints > 0 ? entry.award / target.winPoints : 0;
+          wntSum += ratio * (resNorm + ratio / 2);
+        }
+      } else if (entry.type === "forfeit") {
+        opponentScore = Math.min(
+          ownScore,
+          adjustedScores.get(entry.opponentId) || 0
+        );
+      } else {
+        opponentScore = Math.min(ownScore, dummyCap);
+      }
+
+      sonnebornBerger += opponentScore * entry.award;
+      buchholz += opponentScore;
+      contributions.push({ vur: entry.vur, bh: opponentScore });
+    }
+
+    const voluntary = contributions.filter(c => c.vur);
+    const cutPool = voluntary.length ? voluntary : contributions;
+    const cut = cutPool.length
+      ? cutPool.reduce((min, c) => Math.min(min, c.bh), Infinity)
+      : 0;
+
+    values.set(player.id, {
+      score: ownScore,
+      wnt: 100 * wntSum,
+      bh1: buchholz - cut,
+      bh: buchholz,
+      sb: sonnebornBerger
+    });
+  }
+
+  return values;
+}
+
+function compareFinalStandings(a, b, tiebreaks, target = tournament) {
+  const av = tiebreaks.get(a.id);
+  const bv = tiebreaks.get(b.id);
+
+  if (bv.score !== av.score) return bv.score - av.score;
+
+  if (target.tieBreakSystem === "wnt") {
+    if (Math.abs(bv.wnt - av.wnt) > 1e-6) return bv.wnt - av.wnt;
+    if (Math.abs(bv.bh1 - av.bh1) > 1e-6) return bv.bh1 - av.bh1;
+    if (Math.abs(bv.sb - av.sb) > 1e-6) return bv.sb - av.sb;
+    if (Math.abs(bv.bh - av.bh) > 1e-6) return bv.bh - av.bh;
+  } else {
+    if (Math.abs(bv.bh1 - av.bh1) > 1e-6) return bv.bh1 - av.bh1;
+    if (Math.abs(bv.sb - av.sb) > 1e-6) return bv.sb - av.sb;
+    if (Math.abs(bv.bh - av.bh) > 1e-6) return bv.bh - av.bh;
+  }
+
+  return a.tpn - b.tpn;
+}
+
+/* ========================================================================== */
+/* STORAGE & TRF IMPORT                                                       */
+/* ========================================================================== */
+
+function autoSave() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(tournament));
+    localStorage.setItem(TAB_STORAGE_KEY, currentTab);
+  } catch (error) {
+    console.error("AutoSave error:", error);
+  }
+}
+
+function saveTournament() {
+  guarded(() => {
+    requireIdle();
+    autoSave();
+
+    const blob = new Blob([JSON.stringify(tournament, null, 2)], {
+      type: "application/json"
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    const name =
+      tournament.name.replace(/[^\w.-]+/g, "_") || "Winther_Swiss_Tournament";
+
+    anchor.href = url;
+    anchor.download = `${name}_round_${tournament.rounds.length}.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    message("Tournament JSON saved successfully.", "success");
+  });
+}
+
+function looksLikeTRF(text) {
+  const lines = String(text || "")
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/);
+  return lines.some(rawLine => /^(001|012|XXR|XXC)\s/.test(rawLine.trim()));
+}
+
+function parseTRFTournament(text) {
+  const lines = String(text || "")
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/);
+
+  let tName = "Winther Swiss Tournament";
+  let trfCity = "";
+  let trfFederation = "";
+  let trfChiefArbiter = "";
+  let xxrRounds = null;
+  let initialColor = "W";
+  let winPoints = 1;
+  let drawPoints = 0.5;
+  let lossPoints = 0;
+
+  const rawPlayers = [];
+
+  for (const rawLine of lines) {
+    const line = rawLine.replace(/\r$/, "");
+    const trimmed = line.trim();
+
+    if (!trimmed || trimmed.startsWith("#") || trimmed.startsWith("//")) {
+      continue;
+    }
+
+    if (/^012\s+/.test(trimmed)) {
+      const val = trimmed.slice(4).trim();
+      if (val) tName = val;
+      continue;
+    }
+    if (/^022\s+/.test(trimmed)) {
+      const val = trimmed.slice(4).trim();
+      if (val && val !== "(City)") trfCity = val;
+      continue;
+    }
+    if (/^032\s+/.test(trimmed)) {
+      const val = trimmed.slice(4).trim();
+      if (val && val !== "(Federation)") trfFederation = val;
+      continue;
+    }
+    if (/^102\s+/.test(trimmed)) {
+      const val = trimmed.slice(4).trim();
+      if (val && val !== "(Chief Arbiter)") trfChiefArbiter = val;
+      continue;
+    }
+    if (/^XXR\s+/i.test(trimmed)) {
+      const r = parseInt(trimmed.slice(4).trim(), 10);
+      if (Number.isInteger(r) && r >= 1 && r <= 30) xxrRounds = r;
+      continue;
+    }
+    if (/^XXC\s+/i.test(trimmed)) {
+      const val = trimmed.slice(4).trim().toUpperCase();
+      if (val.startsWith("B")) initialColor = "B";
+      else if (val.startsWith("W")) initialColor = "W";
+      continue;
+    }
+    if (/^XXS\s+/i.test(trimmed)) {
+      const wMatch = trimmed.match(/\b(?:WW|W)=([0-9.]+)/i);
+      const dMatch = trimmed.match(/\b(?:WD|D)=([0-9.]+)/i);
+      const lMatch = trimmed.match(/\b(?:WL|L)=([0-9.]+)/i);
+      if (wMatch) winPoints = Number(wMatch[1]);
+      if (dMatch) drawPoints = Number(dMatch[1]);
+      if (lMatch) lossPoints = Number(lMatch[1]);
+      continue;
+    }
+
+    if (!/^001\s/.test(line)) continue;
+
+    const rawSex = line.slice(9, 10).trim().toLowerCase();
+    const sex = rawSex === "m" || rawSex === "w" ? rawSex : "";
+    const rawFed = line.slice(53, 56).trim().toUpperCase();
+    const federation = /^[A-Z]{3}$/.test(rawFed) ? rawFed : "";
+    const rawFideId = line.slice(57, 68).trim();
+    const fideId = /^\d{1,11}$/.test(rawFideId) ? rawFideId : "";
+    const rawBirth = line.slice(69, 79).trim();
+    const birthDate = /^\d{4}\/\d{2}\/\d{2}$/.test(rawBirth) ? rawBirth : "";
+    const parsedTpn = parseInt(line.slice(4, 8).trim(), 10);
+    const title = line.slice(10, 13).trim().toUpperCase();
+    const name = line.slice(14, 47).trim() || `Player ${rawPlayers.length + 1}`;
+    const importedRating = Number(line.slice(48, 52).trim());
+
+const rating =
+      Number.isFinite(importedRating) && importedRating > 0
+        ? importedRating
+        : 0;
+
+    // Parse round slots starting at index 89 (10 chars per round: "  0000 c r")
+    const roundSlots = [];
+    if (line.length > 89) {
+      const maxSlots = Math.ceil((line.length - 89) / 10);
+      for (let r = 0; r < maxSlots; r++) {
+        const base = 89 + r * 10;
+        const slot = line.slice(base, base + 10);
+        if (!slot.trim()) {
+          roundSlots.push(null);
+          continue;
+        }
+        const oppTpn = parseInt(line.slice(base + 2, base + 6).trim(), 10) || 0;
+        const color = line.slice(base + 7, base + 8).trim().toLowerCase();
+        const res = line.slice(base + 9, base + 10).trim();
+        roundSlots.push({ oppTpn, color, res });
+      }
+    }
+
+    while (
+      roundSlots.length > 0 &&
+      roundSlots[roundSlots.length - 1] === null
+    ) {
+      roundSlots.pop();
+    }
+
+    rawPlayers.push({
+      tpn: Number.isInteger(parsedTpn) && parsedTpn > 0 ? parsedTpn : null,
+      title,
+      name,
+      rating,
+      sex,
+      federation,
+      fideId,
+      birthDate,
+      roundSlots
+    });
+  }
+
+  if (!rawPlayers.length) {
+    throw new Error("No valid 001 player records were found in the TRF file.");
+  }
+
+  const usedTpns = new Set();
+  let nextTpn = 1;
+  const players = rawPlayers.map(raw => {
+    let tpn = raw.tpn;
+    if (!tpn || usedTpns.has(tpn)) {
+      while (usedTpns.has(nextTpn)) nextTpn++;
+      tpn = nextTpn;
+    }
+    usedTpns.add(tpn);
+    return {
+      ...makePlayer(raw.name, raw.rating, raw.title),
+      tpn,
+      sex: raw.sex,
+      federation: raw.federation,
+      fideId: raw.fideId,
+      birthDate: raw.birthDate,
+      _roundSlots: raw.roundSlots
+    };
+  });
+
+  players.sort((a, b) => a.tpn - b.tpn);
+  const playerByTpn = new Map(players.map(p => [p.tpn, p]));
+
+  const completedRoundsCount = players.reduce(
+    (max, p) => Math.max(max, p._roundSlots.length),
+    0
+  );
+
+  const rounds = [];
+
+  for (let r = 0; r < completedRoundsCount; r++) {
+    const pairings = [];
+    const processed = new Set();
+
+    for (const p of players) {
+      if (processed.has(p.tpn)) continue;
+
+      const entry = p._roundSlots[r] || null;
+
+      if (!entry || entry.oppTpn === 0) {
+        processed.add(p.tpn);
+        const code = entry ? entry.res.toUpperCase() : "Z";
+
+        if (code === "U") {
+          pairings.push({
+            kind: "pab",
+            board: null,
+            pabId: p.id,
+            result: "AUTO",
+            awardedPoints: winPoints
+          });
+        } else if (code === "F" || code === "+" || code === "1") {
+          pairings.push({
+            kind: "unplayed",
+            board: null,
+            unplayedId: p.id,
+            result: "AUTO",
+            awardedPoints: winPoints,
+            label: "unplayed-win"
+          });
+        } else if (code === "H" || code === "=" || code === "D") {
+          pairings.push({
+            kind: "unplayed",
+            board: null,
+            unplayedId: p.id,
+            result: "AUTO",
+            awardedPoints: drawPoints,
+            label: "unplayed-draw"
+          });
+        } else {
+          pairings.push({
+            kind: "unplayed",
+            board: null,
+            unplayedId: p.id,
+            result: "AUTO",
+            awardedPoints: lossPoints,
+            label: "unplayed-zero"
+          });
+        }
+        continue;
+      }
+
+      const opp = playerByTpn.get(entry.oppTpn);
+      if (!opp) {
+        throw new Error(
+          `Round ${r + 1}: TPN ${p.tpn} references unknown opponent TPN ${entry.oppTpn}.`
+        );
+      }
+
+      const oppEntry = opp._roundSlots[r] || null;
+
+      let white = p;
+      let black = opp;
+      let whiteRes = entry.res;
+      let blackRes = oppEntry ? oppEntry.res : "";
+
+      if (
+        entry.color === "b" ||
+        (entry.color !== "w" && oppEntry && oppEntry.color === "w")
+      ) {
+        white = opp;
+        black = p;
+        whiteRes = oppEntry ? oppEntry.res : "";
+        blackRes = entry.res;
+      }
+
+      const wCode = String(whiteRes || "").toUpperCase();
+      const bCode = String(blackRes || "").toUpperCase();
+
+      let result;
+      if (wCode === "1" || wCode === "W" || bCode === "0" || bCode === "L") {
+        result = "1-0";
+      } else if (wCode === "0" || wCode === "L" || bCode === "1" || bCode === "W") {
+        result = "0-1";
+      } else if (wCode === "=" || wCode === "D" || bCode === "=" || bCode === "D") {
+        result = "½-½";
+      } else if (wCode === "+" && bCode !== "+") {
+        result = "1-0F";
+      } else if (bCode === "+" && wCode !== "+") {
+        result = "0-1F";
+      } else if (wCode === "-" && bCode === "-") {
+        result = "0-0F";
+      } else {
+        throw new Error(
+          `Round ${r + 1}: Unsupported result codes ("${wCode}" / "${bCode}") between TPN ${white.tpn} and TPN ${black.tpn}.`
+        );
+      }
+
+      pairings.push({
+        kind: "game",
+        board: 0,
+        whiteId: white.id,
+        blackId: black.id,
+        result
+      });
+
+      processed.add(p.tpn);
+      processed.add(opp.tpn);
+    }
+
+    let boardNum = 1;
+    for (const rec of pairings) {
+      if (rec.kind === "game") {
+        rec.board = boardNum++;
+      }
+    }
+
+    rounds.push({
+      roundNumber: r + 1,
+      pairings,
+      audit: null
+    });
+  }
+
+  for (const p of players) {
+    delete p._roundSlots;
+  }
+
+  const totalRounds = xxrRounds
+    ? Math.max(xxrRounds, completedRoundsCount)
+    : Math.max(1, completedRoundsCount || 8);
+
+  const data = {
+    ...emptyTournament(),
+    name: tName,
+    trfCity,
+    trfFederation,
+    trfChiefArbiter,
+    totalRounds,
+    initialColor,
+    winPoints,
+    drawPoints,
+    lossPoints,
+    pabPoints: winPoints,
+    settingsFrozen: completedRoundsCount > 0,
+    listClosed: completedRoundsCount > 0,
+    highestPairedRound: completedRoundsCount,
+    currentRound: completedRoundsCount,
+    players,
+    rounds
+  };
+
+  return normalizeTournament(data);
+}
+
+async function loadTournamentFile(event) {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+
+  try {
+    requireIdle();
+    const text = await file.text();
+    let loaded;
+    const trimmed = text.replace(/^\uFEFF/, "").trimStart();
+
+    if (trimmed.startsWith("{")) {
+      const data = JSON.parse(text);
+      loaded = normalizeTournament(data);
+    } else if (looksLikeTRF(text)) {
+      loaded = parseTRFTournament(text);
+    } else {
+      throw new Error(
+        "Unrecognized file format. Expected a tournament JSON or FIDE TRF file."
+      );
+    }
+
+    tournament = loaded;
+    rebuildState();
+    renderAll();
+    autoSave();
+
+    message(
+      `Tournament loaded successfully (${tournament.players.length} players, ` +
+      `${tournament.rounds.length} completed round(s)).`,
+      "success"
+    );
+  } catch (error) {
+    message("Load failed: " + error.message, "error");
+  }
+}
+
+/* ========================================================================== */
+/* REGISTRATION                                                               */
+/* ========================================================================== */
+
+function admitPlayers(list) {
+  requireIdle(true);
+
+  if (tournamentStarted()) {
+    throw new Error("Registration is closed as the tournament has started.");
+  }
+
+  tournament.players.push(...list);
+  assignTPNs();
+  rebuildState();
+  renderAll();
+  autoSave();
+
+  message(`${list.length} player(s) registered. Initial ranking updated.`);
+}
+
+function addPlayer() {
+  guarded(() => {
+    const player = makePlayer(
+      $("pName").value,
+      $("pRating").value,
+      $("pTitle").value
+    );
+    admitPlayers([player]);
+    $("pName").value = "";
+    $("pName").focus();
+  });
+}
+
+function loadSamplePlayers() {
+  guarded(() => {
+    const list = [
+      ["Andersson, Karin", 2612, "GM"],
+      ["Bergström, Emil", 2578, "IM"],
+      ["Costa, Rafael", 2554, "GM"],
+      ["Dimitrov, Yana", 2521, "IM"],
+      ["Eriksen, Mads", 2497, "IM"],
+      ["Ferraro, Luca", 2472, "FM"],
+      ["González, Paula", 2458, "FM"],
+      ["Hansen, Freja", 2431, "FM"],
+      ["Ivanova, Nadezhda", 2409, "WGM"],
+      ["Jansen, Pieter", 2395, "FM"],
+      ["Kowalski, Piotr", 2377, "IM"],
+      ["Lindqvist, Sofia", 2352, "WIM"],
+      ["Moreau, Théo", 2338, "FM"],
+      ["Nowak, Zofia", 2311, "WIM"],
+      ["Olsen, Henrik", 2298, "FM"],
+      ["Pereira, Miguel", 2280, "FM"],
+      ["Quintero, Ana", 2265, "WIM"],
+      ["Rossi, Giulia", 2251, "FM"],
+      ["Schmidt, Jonas", 2236, "CM"],
+      ["Takeda, Haruki", 2218, "FM"],
+      ["Urbina, Carlos", 2203, ""],
+      ["Virtanen, Aino", 2187, "WIM"],
+      ["Weber, Lena", 2172, "CM"],
+      ["Xavier, Bruno", 2159, ""],
+      ["Yilmaz, Emre", 2141, ""],
+      ["Zielińska, Maja", 2126, "WFM"],
+      ["Aalto, Elias", 2110, ""],
+      ["Bianchi, Marco", 2095, ""],
+      ["Chen, Wei", 2081, ""],
+      ["Dahl, Ingrid", 2066, "WFM"],
+      ["Evans, Owen", 2052, ""],
+      ["Brandt, Anke", 2044, "WIM"],
+      ["Fournier, Camille", 2038, ""],
+      ["Duarte, Inês", 2029, ""],
+      ["García, Lucía", 2021, ""],
+      ["Fischer, Clara", 2013, "WFM"],
+      ["Hoffmann, Felix", 2007, ""],
+      ["Halvorsen, Erik", 1998, ""],
+      ["Ito, Ren", 1993, ""],
+      ["Kovač, Luka", 1983, "FM"],
+      ["Juhász, Eszter", 1979, ""],
+      ["Lindgren, Astrid", 1969, "WIM"],
+      ["Klein, Tobias", 1964, ""],
+      ["Marchetti, Sofia", 1954, ""],
+      ["Larsen, Mette", 1950, ""],
+      ["Pawlak, Tomasz", 1940, ""],
+      ["Mendes, Tiago", 1936, ""],
+      ["Okafor, Chidi", 1926, ""],
+      ["Nakamura, Sora", 1921, ""],
+      ["Yıldız, Deniz", 1911, ""],
+      ["Oduya, Amara", 1907, ""],
+      ["Petrov, Kiril", 1893, ""],
+      ["Quinn, Rowan", 1878, ""],
+      ["Ricci, Elena", 1864, ""],
+      ["Sørensen, Viggo", 1850, ""],
+      ["Tamm, Liis", 1835, ""],
+      ["Ueda, Kaito", 1821, ""],
+      ["Varga, Bence", 1807, ""],
+      ["Walsh, Niamh", 1792, ""],
+      ["Zander, Otto", 1778, ""]
+    ].map(([name, rating, title]) => makePlayer(name, rating, title));
+
+    admitPlayers(list);
+  });
+}
+
+function splitDelimitedLine(line, delimiter) {
+  const fields = [];
+  let field = "";
+  let inQuotes = false;
+
+  for (let index = 0; index < line.length; index++) {
+    const ch = line[index];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (line[index + 1] === '"') {
+          field += '"';
+          index++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === delimiter) {
+      fields.push(field.trim());
+      field = "";
+    } else {
+      field += ch;
+    }
+  }
+
+  fields.push(field.trim());
+  return fields;
+}
+
+function looksLikeRating(value) {
+  if (value === null || value === undefined) return false;
+  const text = String(value).trim();
+  if (!text) return false;
+  const num = Number(text);
+  return Number.isFinite(num) && num >= 0 && num <= 9999;
+}
+
+function isKnownFideTitle(value) {
+  return /^(gm|im|wgm|fm|wim|cm|wfm|wcm)$/i.test(String(value || "").trim());
+}
+
+function parsePlayersText(text) {
+  const lines = String(text)
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/);
+
+  const list = [];
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#") || line.startsWith("//")) continue;
+
+    if (/^001 /.test(line)) {
+      const name = line.slice(14, 47).trim();
+      const importedRating = Number(line.slice(48, 52).trim());
+      const rating =
+        Number.isFinite(importedRating) && importedRating > 0
+          ? importedRating
+          : 0;
+      const title = line.slice(10, 13).trim();
+      if (name) list.push(makePlayer(name, rating, title));
+      continue;
+    }
+
+    let delimiter = null;
+    let parts;
+
+    if (line.includes("\t")) {
+      delimiter = "\t";
+      parts = splitDelimitedLine(line, "\t");
+    } else if (line.includes(";")) {
+      delimiter = ";";
+      parts = splitDelimitedLine(line, ";");
+    } else if (line.includes(",")) {
+      delimiter = ",";
+      parts = splitDelimitedLine(line, ",");
+    } else {
+      delimiter = null;
+      parts = [line];
+    }
+
+    if (
+      /^(name|player|player name|spelare|navn|spiller)$/i.test(parts[0]) &&
+      /(rating|elo|title|club|klubb)/i.test(parts.slice(1).join(" "))
+    ) {
+      continue;
+    }
+
+    let name = parts[0] || "";
+    let rating = 0;
+    let title = "";
+
+    if (parts.length === 1) {
+      name = parts[0];
+    } else if (delimiter === ";" || delimiter === "\t") {
+      // Supports "Name;Title;Club;Rating" (bcswiss) and "Name;Rating;Title"
+      if (parts.length >= 4) {
+        name = parts[0];
+        title = isKnownFideTitle(parts[1]) ? parts[1] : "";
+        rating = looksLikeRating(parts[3]) ? Number(parts[3]) : 0;
+      } else if (parts.length === 3) {
+        name = parts[0];
+        if (looksLikeRating(parts[1])) {
+          rating = Number(parts[1]);
+          title = isKnownFideTitle(parts[2]) ? parts[2] : "";
+        } else if (isKnownFideTitle(parts[1])) {
+          title = parts[1];
+          rating = looksLikeRating(parts[2]) ? Number(parts[2]) : 0;
+        } else {
+          rating = looksLikeRating(parts[2]) ? Number(parts[2]) : 0;
+        }
+      } else {
+        name = parts[0];
+        if (looksLikeRating(parts[1])) rating = Number(parts[1]);
+        else if (isKnownFideTitle(parts[1])) title = parts[1];
+      }
+    } else {
+      // Comma-delimited: find first rating field so unquoted "Surname, First, 2100, FM" works
+      let ratingIndex = -1;
+      for (let i = 1; i < parts.length; i++) {
+        if (looksLikeRating(parts[i])) {
+          ratingIndex = i;
+          break;
+        }
+      }
+
+      if (ratingIndex === -1) {
+        if (isKnownFideTitle(parts[parts.length - 1])) {
+          title = parts[parts.length - 1];
+          name = parts.slice(0, -1).join(", ").trim();
+        } else {
+          name = parts.join(", ").trim();
+        }
+      } else {
+        const before = parts.slice(0, ratingIndex);
+        if (before.length >= 2 && isKnownFideTitle(before[before.length - 1])) {
+          title = before.pop();
+        }
+        name = before.join(", ").trim() || parts[0];
+        rating = Number(parts[ratingIndex]);
+        if (!title && isKnownFideTitle(parts[ratingIndex + 1])) {
+          title = parts[ratingIndex + 1];
+        }
+      }
+    }
+
+    if (!name) continue;
+
+    try {
+      list.push(makePlayer(name, rating, title));
+    } catch (error) {
+      console.warn("Skipping malformed player row:", rawLine, "—", error.message);
+    }
+  }
+
+  return list;
+}
+
+function tryLoadFullTRFFromImport(text) {
+  if (!looksLikeTRF(text)) return false;
+
+  const parsed = parseTRFTournament(text);
+  if (parsed.rounds.length === 0) return false;
+
+  if (
+    tournament.players.length > 0 &&
+    !confirm(
+      `This TRF contains ${parsed.rounds.length} completed round(s) and ` +
+      `${parsed.players.length} players. Load the entire tournament ` +
+      `(replacing the current one)?`
+    )
+  ) {
+    return false;
+  }
+
+  tournament = parsed;
+  rebuildState();
+  renderAll();
+  autoSave();
+
+  message(
+    `TRF tournament loaded (${tournament.players.length} players, ` +
+    `${tournament.rounds.length} completed round(s)).`,
+    "success"
+  );
+  return true;
+}
+
+async function loadPlayersFile(event) {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+
+  try {
+    requireIdle(true);
+    const text = await file.text();
+    if (tryLoadFullTRFFromImport(text)) return;
+
+    const list = parsePlayersText(text);
+    if (!list.length) {
+      throw new Error("No valid player records were found.");
+    }
+    admitPlayers(list);
+  } catch (error) {
+    message("Player import failed: " + error.message, "error");
+  }
+}
+
+function importPastedPlayers() {
+  guarded(() => {
+    requireIdle(true);
+    const text = $("pasteText").value.trim();
+    if (!text) return;
+
+    if (tryLoadFullTRFFromImport(text)) {
+      $("pasteText").value = "";
+      $("pasteDialog").close();
+      return;
+    }
+
+    const list = parsePlayersText(text);
+    if (!list.length) {
+      throw new Error("No valid player records were found.");
+    }
+
+    admitPlayers(list);
+    $("pasteText").value = "";
+    $("pasteDialog").close();
+  });
+}
+
+function toggleActive(index) {
+  guarded(() => {
+    requireIdle(true);
+    const player = tournament.players[index];
+    if (player) {
+      player.active = !player.active;
+      renderAll();
+      autoSave();
+    }
+  });
+}
+
+function removePlayer(index) {
+  guarded(() => {
+    requireIdle(true);
+    const player = tournament.players[index];
+    if (!player) return;
+
+    if (tournamentStarted()) {
+      if (confirm(`Withdraw ${player.name} from future rounds?`)) {
+        player.active = false;
+      }
+    } else {
+      tournament.players.splice(index, 1);
+      assignTPNs();
+    }
+
+    rebuildState();
+    renderAll();
+    autoSave();
+  });
+}
+
+function resetTournament() {
+  guarded(() => {
+    requireIdle();
+    if (
+      confirm(
+        "Reset the entire tournament? All players and rounds will be cleared."
+      )
+    ) {
+      tournament = emptyTournament();
+      renderAll();
+      autoSave();
+      showTab("setup");
+      message("Tournament reset.");
+    }
+  });
+}
+
+/* ========================================================================== */
+/* ROUND GENERATION & SIMULATION (WEB WORKER)                                 */
+/* ========================================================================== */
+
+function createPairingWorker() {
+  const source = `
+    const core = (${WintherSwissCore.toString()})();
+
+    self.onmessage = function(event) {
+      try {
+        const result =
+          event.data.type === "tests"
+            ? core.selfTest()
+            : core.solve(event.data.input, event.data.limits);
+
+        self.postMessage({ type: "done", result });
+      } catch (error) {
+        self.postMessage({
+          type: "error",
+          message: error.message,
+          code: error.code || ""
+        });
+      }
+    };
+  `;
+
+  const blob = new Blob([source], { type: "application/javascript" });
+  const workerUrl = URL.createObjectURL(blob);
+  const worker = new Worker(workerUrl);
+  URL.revokeObjectURL(workerUrl);
+  return worker;
+}
+
+function generateRound() {
+  guarded(() => {
+    requireIdle(true);
+    rebuildState();
+
+    const roundNumber = tournament.rounds.length + 1;
+    if (roundNumber > tournament.totalRounds) {
+      throw new Error("Tournament is already complete.");
+    }
+
+    const active = tournament.players.filter(player => player.active);
+    if (!active.length) {
+      throw new Error("No active players.");
+    }
+
+    const toPair = active.filter(player => player.nextRoundStatus === "pair");
+    const scheduled = active.filter(
+      player => player.nextRoundStatus !== "pair"
+    );
+
+    if (!toPair.length && !scheduled.length) {
+      throw new Error("No players are scheduled for this round.");
+    }
+
+    if (tournament.bakuPoints && !bakuAllowedForScoring()) {
+      throw new Error(
+        "Baku acceleration requires scoring where win = 2 × draw and loss = 0 (FIDE C.04.7 Art. 1.1)."
+      );
+    }
+
+    const tiebreaks = calculateTiebreaks();
+    const prepared = preparePairingPlayers(toPair, roundNumber, tiebreaks);
+
+    const input = {
+      roundNumber,
+      totalRounds: tournament.totalRounds,
+      winPoints: tournament.winPoints,
+      initialColor: tournament.initialColor,
+      initialPlayerCount: tournament.players.length,
+      bakuActive: Boolean(prepared.bakuInfo),
+      tieBreakSystem: tournament.tieBreakSystem,
+      players: prepared.players
+    };
+
+    showTab("pairings");
+    message("Calculating Winther Swiss pairings...", "warning");
+
+    try {
+      const worker = createPairingWorker();
+      job = worker;
+      $("cancelButton").disabled = false;
+      $("pairButton").disabled = true;
+
+      worker.onmessage = event => {
+        job = null;
+        worker.terminate();
+        $("cancelButton").disabled = true;
+
+        if (event.data.type === "done") {
+          commitRound(
+            event.data.result,
+            roundNumber,
+            scheduled,
+            prepared.bakuInfo
+          );
+        } else {
+          $("pairButton").disabled = false;
+          message("Pairing error: " + event.data.message, "error");
+          updateControls();
+        }
+      };
+
+      worker.onerror = event => {
+        job = null;
+        worker.terminate();
+        $("cancelButton").disabled = true;
+        $("pairButton").disabled = false;
+        message(
+          "Pairing worker error: " +
+          (event.message || "Unknown worker error."),
+          "error"
+        );
+        updateControls();
+      };
+
+      worker.postMessage({
+        type: "pair",
+        input,
+        limits: { seconds: 30 }
+      });
+    } catch (error) {
+      job = null;
+      const result = Core.solve(input, { seconds: 30 });
+      commitRound(result, roundNumber, scheduled, prepared.bakuInfo);
+    }
+  });
+}
+
+function cancelSearch() {
+  if (job) {
+    job.terminate();
+    job = null;
+    $("cancelButton").disabled = true;
+    $("pairButton").disabled = false;
+    updateControls();
+    message("Search cancelled.", "warning");
+  }
+}
+
+function commitRound(result, roundNumber, scheduled, bakuInfo = null) {
+  const records = result.pairs.map((pairing, index) => ({
+    kind: "game",
+    board: index + 1,
+    whiteId: pairing.whiteId,
+    blackId: pairing.blackId,
+    result: "*"
+  }));
+
+  if (result.pabId) {
+    records.push({
+      kind: "pab",
+      board: null,
+      pabId: result.pabId,
+      result: "AUTO",
+      awardedPoints: tournament.pabPoints
+    });
+  }
+
+  for (const player of scheduled) {
+    const points =
+      player.nextRoundStatus === "unplayed-win"
+        ? tournament.winPoints
+        : player.nextRoundStatus === "unplayed-draw"
+          ? tournament.drawPoints
+          : tournament.lossPoints;
+
+    records.push({
+      kind: "unplayed",
+      board: null,
+      unplayedId: player.id,
+      result: "AUTO",
+      awardedPoints: points,
+      label: player.nextRoundStatus
+    });
+  }
+
+  tournament.activePairings = records;
+
+  if (roundNumber === 1 && bakuInfo) {
+    tournament.bakuLastGaTpn = bakuInfo.lastGaTpn;
+  }
+
+  tournament.activeAudit = {
+    engineVersion: result.engineVersion,
+    tieBreakSystem: tournament.tieBreakSystem,
+    baku: bakuInfo,
+    stats: result.stats,
+    trace: result.trace
+  };
+
+  tournament.currentRound = roundNumber;
+  tournament.highestPairedRound = Math.max(
+    tournament.highestPairedRound,
+    roundNumber
+  );
+  tournament.settingsFrozen = true;
+  tournament.listClosed = true;
+
+  renderAll();
+  autoSave();
+
+  const elapsed =
+    result.stats && Number.isFinite(result.stats.elapsedMs)
+      ? ` (${result.stats.elapsedMs.toFixed(1)} ms)`
+      : "";
+
+  message(
+    `Round ${roundNumber} generated${elapsed}. Enter results and confirm.`,
+    "success"
+  );
+}
+
+function changeResult(index, value) {
+  guarded(() => {
+    requireIdle();
+    const record = tournament.activePairings[index];
+    if (record && record.kind === "game") {
+      record.result = value;
+      renderPairings();
+      updateControls();
+      autoSave();
+    }
+  });
+}
+
+function finalizeActiveRound() {
+  tournament.rounds.push({
+    roundNumber: tournament.currentRound,
+    pairings: JSON.parse(JSON.stringify(tournament.activePairings)),
+    audit: tournament.activeAudit
+  });
+
+  tournament.activePairings = [];
+  tournament.activeAudit = null;
+  tournament.currentRound = tournament.rounds.length;
+
+  tournament.players.forEach(player => {
+    player.nextRoundStatus = "pair";
+  });
+
+  rebuildState();
+  renderAll();
+  autoSave();
+}
+
+function confirmRound() {
+  guarded(() => {
+    requireIdle();
+    if (!tournament.activePairings.length) return;
+
+    if (
+      tournament.activePairings.some(
+        record => record.kind === "game" && record.result === "*"
+      )
+    ) {
+      throw new Error("Enter all board results before confirming.");
+    }
+
+    finalizeActiveRound();
+    showTab("standings");
+
+    const tbLabel =
+      tournament.tieBreakSystem === "wnt"
+        ? "WNT (Winther Score)"
+        : "Buchholz Cut 1 and Sonneborn-Berger";
+
+    message(
+      tournamentComplete()
+        ? `Tournament complete! Final standings calculated using ${tbLabel}.`
+        : `Round ${tournament.rounds.length} confirmed. You may now generate the next round.`,
+      "success"
+    );
+  });
+}
+
+function assignEmulatedResults(tally) {
+  for (const record of tournament.activePairings) {
+    if (record.kind !== "game") continue;
+
+    const white = playersById.get(record.whiteId);
+    const black = playersById.get(record.blackId);
+
+    const rW = white && white.rating > 0 ? white.rating : 1500;
+    const rB = black && black.rating > 0 ? black.rating : 1500;
+    const diff = rW - rB;
+
+    const shift = 0.23 * Math.tanh(diff / 150);
+    const pWhite = 0.40 + shift;
+    const pDraw = 0.35;
+
+    const r = Math.random();
+    if (r < pWhite) {
+      record.result = "1-0";
+      if (tally) tally.white++;
+    } else if (r < pWhite + pDraw) {
+      record.result = "½-½";
+      if (tally) tally.draw++;
+    } else {
+      record.result = "0-1";
+      if (tally) tally.black++;
+    }
+  }
+}
+
+function runNextEmulatedRound(tally) {
+  if (tournamentComplete()) {
+    showTab("standings");
+    const tbLabel =
+      tournament.tieBreakSystem === "wnt"
+        ? "WNT (Winther Score)"
+        : "Buchholz Cut 1 and Sonneborn-Berger";
+
+    message(
+      `Tournament simulated (${tournament.rounds.length} rounds; ` +
+      `White wins: ${tally.white}, Draws: ${tally.draw}, ` +
+      `Black wins: ${tally.black}). Final standings calculated using ${tbLabel}.`,
+      "success"
+    );
+    return;
+  }
+
+  const roundNumber = tournament.rounds.length + 1;
+  const active = tournament.players.filter(player => player.active);
+  const toPair = active.filter(player => player.nextRoundStatus === "pair");
+  const scheduled = active.filter(player => player.nextRoundStatus !== "pair");
+
+  const tiebreaks = calculateTiebreaks();
+  const prepared = preparePairingPlayers(toPair, roundNumber, tiebreaks);
+
+  const input = {
+    roundNumber,
+    totalRounds: tournament.totalRounds,
+    winPoints: tournament.winPoints,
+    initialColor: tournament.initialColor,
+    initialPlayerCount: tournament.players.length,
+    bakuActive: Boolean(prepared.bakuInfo),
+    tieBreakSystem: tournament.tieBreakSystem,
+    players: prepared.players
+  };
+
+  const finishRound = result => {
+    commitRound(result, roundNumber, scheduled, prepared.bakuInfo);
+    assignEmulatedResults(tally);
+    finalizeActiveRound();
+    runNextEmulatedRound(tally);
+  };
+
+  if (!toPair.length) {
+    finishRound({
+      engineVersion: Core.VERSION,
+      pairs: [],
+      pabId: null,
+      trace: [],
+      stats: { nodes: 0, elapsedMs: 0 }
+    });
+    return;
+  }
+
+  message(
+    `Simulating round ${roundNumber} of ${tournament.totalRounds}...`,
+    "warning"
+  );
+
+  try {
+    const worker = createPairingWorker();
+    job = worker;
+    updateControls();
+
+    worker.onmessage = event => {
+      job = null;
+      worker.terminate();
+
+      if (event.data.type === "done") {
+        guarded(() => finishRound(event.data.result));
+      } else {
+        updateControls();
+        message("Pairing error: " + event.data.message, "error");
+      }
+    };
+
+    worker.onerror = event => {
+      job = null;
+      worker.terminate();
+      updateControls();
+      message(
+        "Pairing worker error: " + (event.message || "Unknown worker error."),
+        "error"
+      );
+    };
+
+    worker.postMessage({
+      type: "pair",
+      input,
+      limits: { seconds: 30 }
+    });
+  } catch (error) {
+    job = null;
+    const result = Core.solve(input, { seconds: 30 });
+    finishRound(result);
+  }
+}
+
+function emulateTournament() {
+  guarded(() => {
+    requireIdle(true);
+    rebuildState();
+
+    if (tournamentComplete()) {
+      throw new Error("Tournament is already complete.");
+    }
+    if (!tournament.players.length) {
+      throw new Error("Register players before simulating a tournament.");
+    }
+    const active = tournament.players.filter(player => player.active);
+    if (!active.length) {
+      throw new Error("No active players.");
+    }
+    if (tournament.bakuPoints && !bakuAllowedForScoring()) {
+      throw new Error(
+        "Baku acceleration requires scoring where win = 2 × draw and loss = 0."
+      );
+    }
+
+    showTab("pairings");
+    runNextEmulatedRound({ white: 0, draw: 0, black: 0 });
+  });
+}
+
+function runRegressionTests() {
+  guarded(() => {
+    const started = performance.now();
+    const result = Core.selfTest();
+    const elapsed = performance.now() - started;
+
+    message(
+      `${result.passed} Winther Swiss regression tests passed ` +
+      `in ${elapsed.toFixed(1)} ms:\n• ` +
+      result.tests.join("\n• "),
+      "success"
+    );
+  });
+}
+
+/* ========================================================================== */
+/* RENDERING                                                                  */
+/* ========================================================================== */
+
+function playerDisplay(id, withScore = false) {
+  const player = playersById.get(id);
+  if (!player) return "Unknown";
+  const ratingStr = player.rating > 0 ? String(player.rating) : "unrated";
+
+  return (
+    `[${player.tpn}] ` +
+    `<strong>${escapeHtml(player.name)}</strong> ` +
+    `(${ratingStr})` +
+    (withScore ? ` <span class="badge">${player.score} pts</span>` : "")
+  );
+}
+
+function renderSettings() {
+  $("tName").value = tournament.name;
+  $("tRounds").value = tournament.totalRounds;
+  $("tColor").value = tournament.initialColor;
+  $("tPoints").value =
+    `${tournament.winPoints},${tournament.drawPoints},${tournament.lossPoints}`;
+
+  renderPabOptions(
+    tournament.winPoints,
+    tournament.drawPoints,
+    tournament.pabPoints
+  );
+
+  $("tBaku").value = tournament.bakuPoints ? "1" : "0";
+  $("tbWnt").checked = tournament.tieBreakSystem === "wnt";
+  $("tbFide").checked = tournament.tieBreakSystem === "fide";
+
+  $("listStatus").textContent = tournament.listClosed
+    ? "Registration closed."
+    : "Registration open until Round 1 is generated.";
+
+  $("rankingSummary").innerHTML =
+    tournament.tieBreakSystem === "wnt"
+      ? "Final ranking: <strong>Points</strong> &rarr; <strong>WNT (Winther Score)</strong> &rarr; <strong>BH-1</strong> &rarr; <strong>SB</strong> &rarr; <strong>BH</strong> &rarr; <strong>TPN</strong>."
+      : "Final ranking: <strong>Points</strong> &rarr; <strong>Buchholz Cut 1 (BH-1)</strong> &rarr; <strong>Sonneborn-Berger (SB)</strong> &rarr; <strong>Buchholz (BH)</strong> &rarr; <strong>TPN</strong>.";
+}
+
+function renderPlayers() {
+  $("playerCount").textContent = tournament.players.length;
+
+  const drawLabel =
+    tournament.drawPoints === 0.5 ? "½" : tournament.drawPoints;
+  const roundActive = tournament.activePairings.length > 0;
+  const isComplete = tournamentComplete();
+
+  $("playersBody").innerHTML =
+    tournament.players
+      .map(
+        (player, index) => `
+          <tr>
+            <td><strong>${player.tpn}</strong></td>
+            <td>${escapeHtml(player.name)}</td>
+            <td>${player.rating > 0 ? player.rating : "—"}</td>
+            <td>${escapeHtml(player.title || "—")}</td>
+            <td>${player.active ? "Active" : "Withdrawn"}</td>
+            <td class="no-print">
+              <select
+                onchange="
+                  tournament.players[${index}].nextRoundStatus=this.value;
+                  autoSave();
+                "
+                ${!player.active || isComplete || roundActive ? "disabled" : ""}>
+                <option value="pair" ${player.nextRoundStatus === "pair" ? "selected" : ""}>
+                  Pair normally
+                </option>
+                <option value="unplayed-draw" ${player.nextRoundStatus === "unplayed-draw" ? "selected" : ""}>
+                  Unplayed draw (${drawLabel})
+                </option>
+                <option value="unplayed-zero" ${player.nextRoundStatus === "unplayed-zero" ? "selected" : ""}>
+                  Unplayed zero (0)
+                </option>
+              </select>
+            </td>
+            <td class="no-print">
+              <button class="small" onclick="toggleActive(${index})">
+                ${player.active ? "Withdraw" : "Reinstate"}
+              </button>
+              <button class="small danger" onclick="removePlayer(${index})">
+                Remove
+              </button>
+            </td>
+          </tr>
+        `
+      )
+      .join("") ||
+    '<tr><td colspan="7">No players registered.</td></tr>';
+}
+
+function renderPairings() {
+  const active = tournament.activePairings.length > 0;
+
+  $("roundTitle").textContent = active
+    ? `Round ${tournament.currentRound} Pairings`
+    : tournamentComplete()
+      ? "Tournament Complete"
+      : `Next Round: ${tournament.rounds.length + 1}`;
+
+  const bakuAudit = tournament.activeAudit && tournament.activeAudit.baku;
+  $("roundProvenance").textContent = active
+    ? (
+        "Pairings generated by Winther Swiss (Block-Colour Global Weighted Blossom)" +
+        (
+          bakuAudit
+            ? ` with Baku acceleration (+${bakuAudit.virtualPoints} virtual pt(s) for GA, TPN 1–${bakuAudit.lastGaTpn}).`
+            : "."
+        )
+      )
+    : "No round currently in progress.";
+
+  const games = [];
+  const unplayed = [];
+
+  tournament.activePairings.forEach((record, index) => {
+    if (record.kind === "pab") {
+      unplayed.push(
+        `<p><span class="badge bye">PAB</span> ${playerDisplay(record.pabId)} ` +
+        `&mdash; ${record.awardedPoints} pt(s) (no opponent, no color)</p>`
+      );
+      return;
+    }
+
+    if (record.kind === "unplayed") {
+      unplayed.push(
+        `<p><span class="badge">Unplayed</span> ${playerDisplay(record.unplayedId)} ` +
+        `&mdash; ${record.awardedPoints} pt(s)</p>`
+      );
+      return;
+    }
+
+    const options = ["*", ...RESULTS]
+      .map(
+        result =>
+          `<option value="${result}" ${record.result === result ? "selected" : ""}>` +
+          `${result === "*" ? "—" : result}</option>`
+      )
+      .join("");
+
+    games.push(`
+      <tr>
+        <td>${record.board}</td>
+        <td>
+          <span class="badge white">W</span>
+          ${playerDisplay(record.whiteId, true)}
+        </td>
+        <td class="center result">
+          <select class="result-select" onchange="changeResult(${index}, this.value)">
+            ${options}
+          </select>
+          <span class="print-result">&nbsp;&nbsp;–&nbsp;&nbsp;</span>
+        </td>
+        <td>
+          <span class="badge black">B</span>
+          ${playerDisplay(record.blackId, true)}
+        </td>
+      </tr>
+    `);
+  });
+
+  $("pairingsBody").innerHTML =
+    games.join("") || '<tr><td colspan="4">No active pairings.</td></tr>';
+  $("unplayedView").innerHTML = unplayed.join("");
+  $("activeAudit").textContent = tournament.activeAudit
+    ? JSON.stringify(tournament.activeAudit, null, 2)
+    : "No trace.";
+}
+
+function computeBlockRuns(playedColors) {
+  const runs = [];
+  let cur = null;
+  let len = 0;
+  for (const c of playedColors || []) {
+    if (c !== "W" && c !== "B") continue;
+    if (c === cur) {
+      len++;
+    } else {
+      if (len > 0) runs.push(len);
+      cur = c;
+      len = 1;
+    }
+  }
+  if (len > 0) runs.push(len);
+  return runs;
+}
+
+function renderStandings() {
+  const isFinal = tournamentComplete();
+  const tiebreaks = calculateTiebreaks();
+  const useWnt = tournament.tieBreakSystem === "wnt";
+
+  $("scoreTournamentName").textContent = tournament.name;
+  $("scoreTitle").textContent = isFinal
+    ? "Final Standings"
+    : `Standings after Round ${tournament.rounds.length}`;
+
+  $("standingsNotice").textContent = useWnt
+    ? (
+        isFinal
+          ? "Ranking: Points → WNT (Winther Score) → BH-1 → SB → BH → TPN."
+          : "Current standings sorted by Points, then WNT (Winther Score)."
+      )
+    : (
+        isFinal
+          ? "Ranking: Points → Buchholz Cut 1 (BH-1) → Sonneborn-Berger (SB) → Buchholz (BH) → TPN."
+          : "Current standings sorted by Points, then BH-1 and SB."
+      );
+
+  $("standingsHead").innerHTML = `
+    <tr>
+      <th>Rank</th>
+      <th>TPN</th>
+      <th>Name</th>
+      <th>Rating</th>
+      <th>Points</th>
+      ${
+        useWnt
+          ? `<th title="Winther Score">WNT</th>
+             <th title="Buchholz Cut 1">BH-1</th>
+             <th title="Sonneborn-Berger">SB</th>
+             <th title="Buchholz">BH</th>`
+          : `<th title="Buchholz Cut 1">BH-1</th>
+             <th title="Sonneborn-Berger">SB</th>
+             <th title="Buchholz">BH</th>
+             <th title="Winther Score">WNT</th>`
+      }
+      <th title="White and Black games played">Colours</th>
+      <th title="Colour Balance (White minus Black)">CB</th>
+      <th>Floats</th>
+    </tr>
+  `;
+
+  const sorted = [...tournament.players].sort((a, b) =>
+    compareFinalStandings(a, b, tiebreaks)
+  );
+
+  let currentRank = 0;
+  let totalUp = 0;
+  let totalDown = 0;
+  let singleBlocks = 0;
+  let doubleBlocks = 0;
+  let tripleBlocks = 0;
+  let fourPlusBlocks = 0;
+  let maxAbsCb = 0;
+  let zeroCbCount = 0;
+  let withinOneCbCount = 0;
+
+  $("standingsBody").innerHTML =
+    sorted
+      .map((player, index) => {
+        const values = tiebreaks.get(player.id);
+
+        if (
+          index === 0 ||
+          compareFinalStandings(sorted[index - 1], player, tiebreaks) !== 0
+        ) {
+          currentRank = index + 1;
+        }
+
+        const colorsString =
+          player.roundColors && player.roundColors.length
+            ? player.roundColors.join("")
+            : "—";
+
+        const stats = Core.getColorStats(player.playedColors);
+        const cbStr = stats.diff > 0 ? `+${stats.diff}` : String(stats.diff);
+
+        const absCb = Math.abs(stats.diff);
+        if (absCb > maxAbsCb) maxAbsCb = absCb;
+        if (absCb === 0) zeroCbCount++;
+        if (absCb <= 1) withinOneCbCount++;
+
+        for (const runLen of computeBlockRuns(player.playedColors)) {
+          if (runLen === 1) singleBlocks++;
+          else if (runLen === 2) doubleBlocks++;
+          else if (runLen === 3) tripleBlocks++;
+          else if (runLen >= 4) fourPlusBlocks++;
+        }
+
+        const floatChars = (player.floats || []).map(f =>
+          f === "U" ? "↑" : f === "D" ? "↓" : "="
+        );
+        for (const f of player.floats || []) {
+          if (f === "U") totalUp++;
+          else if (f === "D") totalDown++;
+        }
+
+        const floatString = floatChars.length ? floatChars.join("") : "—";
+
+        const tbCols = useWnt
+          ? `<td><strong>${values.wnt.toFixed(1)}</strong></td>
+             <td>${values.bh1.toFixed(1)}</td>
+             <td>${values.sb.toFixed(2)}</td>
+             <td>${values.bh.toFixed(1)}</td>`
+          : `<td>${values.bh1.toFixed(1)}</td>
+             <td>${values.sb.toFixed(2)}</td>
+             <td>${values.bh.toFixed(1)}</td>
+             <td>${values.wnt.toFixed(1)}</td>`;
+
+        return `
+          <tr>
+            <td><strong>${currentRank}</strong></td>
+            <td>${player.tpn}</td>
+            <td>
+              ${escapeHtml(player.name)}
+              ${player.title ? `(${escapeHtml(player.title)})` : ""}
+              ${player.active ? "" : "(W)"}
+            </td>
+            <td>${player.rating > 0 ? player.rating : "—"}</td>
+            <td><strong>${values.score}</strong></td>
+            ${tbCols}
+            <td class="mono">${escapeHtml(colorsString)}</td>
+            <td class="mono">${cbStr}</td>
+            <td class="mono">${floatString}</td>
+          </tr>
+        `;
+      })
+      .join("") ||
+    '<tr><td colspan="12">No players.</td></tr>';
+
+  const n = sorted.length;
+  if (n > 0 && tournament.rounds.length > 0) {
+    const scores = sorted.map(p => tiebreaks.get(p.id).score);
+    const mean = scores.reduce((a, b) => a + b, 0) / n;
+    const variance =
+      scores.reduce((acc, s) => acc + (s - mean) * (s - mean), 0) / n;
+
+    $("standingsStats").style.display = "block";
+    $("standingsStats").innerHTML =
+      `<strong>Tournament Statistics:</strong> ` +
+      `Score variance: <span class="mono">${variance.toFixed(3)}</span> · ` +
+      `Max |CB|: <span class="mono">${maxAbsCb}</span> ` +
+      `(CB=0: <span class="mono">${zeroCbCount}/${n}</span>, ` +
+      `|CB|≤1: <span class="mono">${withinOneCbCount}/${n}</span>) · ` +
+      `Colour blocks (1 / 2 / 3 / 4+): ` +
+      `<span class="mono">${singleBlocks} / ${doubleBlocks} / ${tripleBlocks} / ${fourPlusBlocks}</span> · ` +
+      `Floats: <span class="mono">${totalUp}↑ / ${totalDown}↓</span>`;
+  } else {
+    $("standingsStats").style.display = "none";
+  }
+}
+
+function renderHistory() {
+  $("historyBody").innerHTML =
+    tournament.rounds
+      .map(round => {
+        const rows = round.pairings
+          .map(record => {
+            if (record.kind === "pab") {
+              return `
+                <tr>
+                  <td>—</td>
+                  <td colspan="3">
+                    Pairing-Allocated Bye: ${playerDisplay(record.pabId)}
+                    &mdash; ${record.awardedPoints} pt(s)
+                  </td>
+                </tr>
+              `;
+            }
+
+            if (record.kind === "unplayed") {
+              return `
+                <tr>
+                  <td>—</td>
+                  <td colspan="3">
+                    Unplayed (${escapeHtml(record.label)}):
+                    ${playerDisplay(record.unplayedId)}
+                    &mdash; ${record.awardedPoints} pt(s)
+                  </td>
+                </tr>
+              `;
+            }
+
+            return `
+              <tr>
+                <td>${record.board}</td>
+                <td>${playerDisplay(record.whiteId)}</td>
+                <td class="center result">
+                  <span class="no-print"><strong>${record.result}</strong></span>
+                  <span class="print-result">&nbsp;&nbsp;–&nbsp;&nbsp;</span>
+                </td>
+                <td>${playerDisplay(record.blackId)}</td>
+              </tr>
+            `;
+          })
+          .join("");
+
+        return `
+          <div class="card">
+            <div class="row between">
+              <h3>Round ${round.roundNumber}</h3>
+              <button class="small no-print" onclick="printHistoricalRound(${round.roundNumber})">
+                Print Round ${round.roundNumber} pairings
+              </button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Board</th>
+                    <th>White</th>
+                    <th class="center result">Result</th>
+                    <th>Black</th>
+                  </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      })
+      .join("") || "<p>No completed rounds yet.</p>";
+}
+
+function updateControls() {
+  const pending = tournament.activePairings.length > 0;
+  const finished = tournamentComplete();
+  const busy = Boolean(job);
+
+  const editTrfBtn = $("edit-trf-button");
+  if (editTrfBtn) editTrfBtn.style.display = finished ? "" : "none";
+  const trfBtn = $("save-trf-button");
+  if (trfBtn) trfBtn.style.display = finished ? "" : "none";
+
+  $("pairButton").disabled = busy || pending || finished;
+  $("emulateButton").disabled = busy || pending || finished;
+  $("cancelButton").disabled = !busy;
+  $("confirmButton").disabled =
+    busy ||
+    !pending ||
+    tournament.activePairings.some(
+      record => record.kind === "game" && record.result === "*"
+    );
+
+  $("tName").disabled = tournament.settingsFrozen;
+  $("tRounds").disabled = tournament.settingsFrozen;
+  $("tColor").disabled = tournament.settingsFrozen;
+  $("tPoints").disabled = tournament.settingsFrozen;
+  $("tPab").disabled = tournament.settingsFrozen;
+  $("tBaku").disabled =
+    tournament.settingsFrozen || !bakuAllowedForScoring();
+  $("tbWnt").disabled = tournament.settingsFrozen;
+  $("tbFide").disabled = tournament.settingsFrozen;
+
+  $("sampleButton").disabled = tournamentStarted();
+  $("importButton").disabled = tournamentStarted();
+  $("pasteButton").disabled = tournamentStarted();
+  $("addButton").disabled = tournamentStarted();
+
+  renderPlayers();
+}
+
+function updatePrintTitle() {
+  const tbLabel =
+    tournament.tieBreakSystem === "wnt"
+      ? "WNT"
+      : "Buchholz Cut 1 & Sonneborn-Berger";
+
+  const labels = {
+    setup: "Player Registration List",
+    pairings: tournament.activePairings.length
+      ? `Round ${tournament.currentRound} Pairings`
+      : "Round Pairings",
+    standings: tournamentComplete()
+      ? `Final Standings (${tbLabel})`
+      : `Standings after Round ${tournament.rounds.length}`,
+    history: "Completed Rounds History"
+  };
+
+  $("printTitle").textContent = `${tournament.name} — ${labels[currentTab]}`;
+}
+
+function showTab(id) {
+  currentTab = id;
+  document.body.dataset.tab = id;
+  rebuildPlayersIndex();
+
+  for (const name of ["setup", "pairings", "standings", "history"]) {
+    $(name).classList.toggle("active", name === id);
+    $(`tabButton-${name}`).classList.toggle("active", name === id);
+  }
+
+  if (id === "pairings") renderPairings();
+  if (id === "standings") renderStandings();
+  if (id === "history") renderHistory();
+
+  updatePrintTitle();
+  autoSave();
+}
+
+function printPage() {
+  renderStandings();
+  updatePrintTitle();
+  window.print();
+}
+
+function printHistoricalRound(roundNumber) {
+  const round = tournament.rounds.find(
+    item => item.roundNumber === roundNumber
+  );
+  if (!round) return;
+
+  const previousTab = currentTab;
+  showTab("history");
+  $("printTitle").textContent =
+    `${tournament.name} — Round ${roundNumber} Pairings`;
+  window.print();
+  showTab(previousTab);
+}
+
+function renderAll() {
+  rebuildPlayersIndex();
+  renderSettings();
+  renderPlayers();
+  renderPairings();
+  renderStandings();
+  renderHistory();
+  updateControls();
+  updatePrintTitle();
+}
+
+/* ========================================================================== */
+/* TRF16 EDITING & EXPORT                                                     */
+/* ========================================================================== */
+
+function formatPlayerName(name) {
+  return String(name || "").trim() || "(Name)";
+}
+
+function isValidTRFBirthDate(value) {
+  if (!/^\d{4}\/\d{2}\/\d{2}$/.test(value)) return false;
+  const [y, m, d] = value.split("/").map(Number);
+  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return (
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
+  );
+}
+
+function openTRFDialog() {
+  guarded(() => {
+    requireIdle();
+
+    $("trfDialogError").style.display = "none";
+    $("trfDialogError").textContent = "";
+
+    $("trfCity").value = tournament.trfCity || "";
+    $("trfFederation").value = tournament.trfFederation || "";
+    $("trfChiefArbiter").value = tournament.trfChiefArbiter || "";
+
+    const byTpn = [...tournament.players].sort((a, b) => a.tpn - b.tpn);
+
+    $("trfPlayersBody").innerHTML = byTpn
+      .map(
+        p => `
+          <tr data-player-id="${escapeHtml(p.id)}">
+            <td><strong>${p.tpn}</strong></td>
+            <td>
+              ${escapeHtml(p.name)}
+              ${p.title ? `<span class="muted">(${escapeHtml(p.title)})</span>` : ""}
+            </td>
+            <td>
+              <select class="trf-sex" style="width:4.2rem">
+                <option value="" ${!p.sex ? "selected" : ""}>—</option>
+                <option value="m" ${p.sex === "m" ? "selected" : ""}>m</option>
+                <option value="w" ${p.sex === "w" ? "selected" : ""}>w</option>
+              </select>
+            </td>
+            <td>
+              <input class="trf-fed"
+                     maxlength="3"
+                     placeholder="SWE"
+                     value="${escapeHtml(p.federation || "")}"
+                     style="width:4.8rem;text-transform:uppercase">
+            </td>
+            <td>
+              <input class="trf-fideid"
+                     maxlength="11"
+                     inputmode="numeric"
+                     placeholder="1234567"
+                     value="${escapeHtml(p.fideId || "")}"
+                     style="width:8.5rem">
+            </td>
+            <td>
+              <input class="trf-birth"
+                     maxlength="10"
+                     placeholder="YYYY/MM/DD"
+                     value="${escapeHtml(p.birthDate || "")}"
+                     style="width:8.5rem">
+            </td>
+          </tr>
+        `
+      )
+      .join("");
+
+    $("trfDialog").showModal();
+  });
+}
+
+function saveTRFEdits() {
+  const errBox = $("trfDialogError");
+  errBox.style.display = "none";
+  errBox.textContent = "";
+
+  const errors = [];
+  const updates = [];
+
+  const rows = $("trfPlayersBody").querySelectorAll("tr[data-player-id]");
+  rows.forEach(row => {
+    const id = row.dataset.playerId;
+    const player = playersById.get(id);
+    if (!player) return;
+
+    const sex = row.querySelector(".trf-sex").value.trim().toLowerCase();
+    const fed = row.querySelector(".trf-fed").value.trim().toUpperCase();
+    const fideId = row.querySelector(".trf-fideid").value.trim();
+    const birthRaw = row.querySelector(".trf-birth").value.trim().replace(/-/g, "/");
+
+    if (sex && sex !== "m" && sex !== "w") {
+      errors.push(`TPN ${player.tpn} (${player.name}): Sex must be "m" or "w".`);
+    }
+    if (fed && !/^[A-Z]{3}$/.test(fed)) {
+      errors.push(`TPN ${player.tpn} (${player.name}): Federation must be 3 letters (e.g. SWE).`);
+    }
+    if (fideId && !/^\d{1,11}$/.test(fideId)) {
+      errors.push(`TPN ${player.tpn} (${player.name}): FIDE ID must be numeric (up to 11 digits).`);
+    }
+    if (birthRaw && !isValidTRFBirthDate(birthRaw)) {
+      errors.push(`TPN ${player.tpn} (${player.name}): Birth date must be YYYY/MM/DD.`);
+    }
+
+    updates.push({ player, sex, fed, fideId, birthDate: birthRaw });
+  });
+
+  if (errors.length) {
+    errBox.textContent = errors.join("\n");
+    errBox.style.display = "block";
+    return;
+  }
+
+  tournament.trfCity = $("trfCity").value.trim();
+  tournament.trfFederation = $("trfFederation").value.trim();
+  tournament.trfChiefArbiter = $("trfChiefArbiter").value.trim();
+
+  for (const u of updates) {
+    u.player.sex = u.sex;
+    u.player.federation = u.fed;
+    u.player.fideId = u.fideId;
+    u.player.birthDate = u.birthDate;
+  }
+
+  autoSave();
+  $("trfDialog").close();
+  message(
+    "TRF data saved. It will be included in TRF exports and saved tournament JSON.",
+    "success"
+  );
+}
+
+function generateTRF() {
+  if (
+    !tournament ||
+    !Array.isArray(tournament.players) ||
+    tournament.players.length === 0
+  ) {
+    return "";
+  }
+
+  rebuildState(tournament);
+
+  let hasPlaceholders = false;
+  const bodyLines = [];
+
+  const cleanLineText = value =>
+    String(value || "").replace(/[\r\n]+/g, " ").trim();
+
+  const tName = cleanLineText(tournament.name) || "Winther Swiss Tournament";
+  const cityVal = cleanLineText(tournament.trfCity);
+  const tFedVal = cleanLineText(tournament.trfFederation);
+  const arbiterVal = cleanLineText(tournament.trfChiefArbiter);
+
+  if (!cityVal || !tFedVal || !arbiterVal) {
+    hasPlaceholders = true;
+  }
+
+  bodyLines.push(`012 ${tName}`);
+  bodyLines.push(`022 ${cityVal || "(City)"}`);
+  bodyLines.push(`032 ${tFedVal || "(Federation)"}`);
+  bodyLines.push(`102 ${arbiterVal || "(Chief Arbiter)"}`);
+
+  const final = tournamentComplete(tournament);
+  const tiebreaks = calculateTiebreaks(tournament);
+
+  const sorted = [...tournament.players].sort((a, b) =>
+    compareFinalStandings(a, b, tiebreaks)
+  );
+
+  const rankMap = new Map();
+  let displayedRank = 0;
+
+  sorted.forEach((p, index) => {
+    if (
+      !final ||
+      index === 0 ||
+      compareFinalStandings(sorted[index - 1], p, tiebreaks) !== 0
+    ) {
+      displayedRank = index + 1;
+    }
+    rankMap.set(p.id, displayedRank);
+  });
+
+  const playerMap = new Map(tournament.players.map(p => [p.id, p]));
+
+  function field(value, width, right = false) {
+    const text = String(value ?? "").replace(/[\r\n]+/g, " ").slice(0, width);
+    return right ? text.padStart(width, " ") : text.padEnd(width, " ");
+  }
+
+  function numericField(value, width, label) {
+    const text = String(value);
+    if (text.length > width) {
+      throw new Error(`${label} does not fit in its TRF field.`);
+    }
+    return text.padStart(width, " ");
+  }
+
+  const playersByTpn = [...tournament.players].sort((a, b) => a.tpn - b.tpn);
+  const totalRounds = tournament.rounds.length;
+
+  playersByTpn.forEach(p => {
+    if (!Number.isInteger(p.tpn) || p.tpn < 1 || p.tpn > 9999) {
+      throw new Error(`Invalid starting-rank number for ${p.name}.`);
+    }
+
+    const validSex = /^(m|w)$/i.test(String(p.sex || "").trim());
+    const sexStr = validSex ? String(p.sex).trim().toLowerCase() : "?";
+
+    const nameStr = formatPlayerName(p.name);
+
+    const cleanFed = String(p.federation || "").trim().toUpperCase();
+    const validFed = /^[A-Z]{3}$/.test(cleanFed);
+    const fedStr = validFed ? cleanFed : "(F)";
+
+    const cleanFideId = String(p.fideId || "").trim();
+    const validFideId = /^\d{1,11}$/.test(cleanFideId);
+    const fideNumStr = validFideId ? cleanFideId : "(__FIDE ID)";
+
+    const cleanBirth = String(p.birthDate || "").trim();
+    const validBirth = /^\d{4}\/\d{2}\/\d{2}$/.test(cleanBirth);
+    const birthDateStr = validBirth ? cleanBirth : "(Birth Dt)";
+
+    const rating = Number(p.rating);
+    if (!Number.isInteger(rating) || rating < 0 || rating > 9999) {
+      throw new Error(`Invalid rating for ${p.name}.`);
+    }
+
+    const fideRatingStr = rating > 0 ? String(rating) : "(_E)";
+
+    if (!validSex || !validFed || !validFideId || !validBirth || rating <= 0) {
+      hasPlaceholders = true;
+    }
+
+    const pts = tiebreaks.get(p.id)?.score ?? p.score ?? 0;
+    if (!Number.isFinite(pts) || pts < 0) {
+      throw new Error(`Invalid score for ${p.name}.`);
+    }
+
+    const pointsStr = pts.toFixed(1);
+    const rank = rankMap.get(p.id) || p.tpn;
+
+    let line =
+      "001 " +
+      numericField(p.tpn, 4, "Starting-rank number") + " " +
+      field(sexStr, 1) +
+      field(p.title || "", 3) + " " +
+      field(nameStr, 33) + " " +
+      field(fideRatingStr, 4, true) + " " +
+      field(fedStr, 3) + " " +
+      field(fideNumStr, 11, validFideId) + " " +
+      field(birthDateStr, 10) + " " +
+      numericField(pointsStr, 4, "Score") + " " +
+      numericField(rank, 4, "Rank");
+
+    for (let r = 0; r < totalRounds; r++) {
+      const curRound = tournament.rounds[r];
+      const pair = curRound
+        ? (curRound.pairings || []).find(
+            rec =>
+              (rec.kind === "game" &&
+                (rec.whiteId === p.id || rec.blackId === p.id)) ||
+              (rec.kind === "pab" && rec.pabId === p.id) ||
+              (rec.kind === "unplayed" && rec.unplayedId === p.id)
+          )
+        : null;
+
+      let oppId = "0000";
+      let color = "-";
+      let resChar = "Z";
+
+      if (pair) {
+        if (pair.kind === "pab") {
+          resChar = "U";
+        } else if (pair.kind === "unplayed") {
+          if (pair.awardedPoints === tournament.winPoints) resChar = "F";
+          else if (pair.awardedPoints === tournament.drawPoints) resChar = "H";
+          else if (pair.awardedPoints === tournament.lossPoints) resChar = "Z";
+          else {
+            throw new Error(
+              `Unsupported unplayed award for ${p.name} in round ${r + 1}.`
+            );
+          }
+        } else if (pair.kind === "game") {
+          const isWhite = pair.whiteId === p.id;
+          const opponentId = isWhite ? pair.blackId : pair.whiteId;
+          const opponent = playerMap.get(opponentId);
+
+          if (
+            !opponent ||
+            !Number.isInteger(opponent.tpn) ||
+            opponent.tpn < 1 ||
+            opponent.tpn > 9999
+          ) {
+            throw new Error(
+              `Invalid opponent for ${p.name} in round ${r + 1}.`
+            );
+          }
+
+          oppId = numericField(
+            opponent.tpn,
+            4,
+            "Opponent starting-rank number"
+          );
+          color = isWhite ? "w" : "b";
+
+          if (pair.result === "1-0") {
+            resChar = isWhite ? "1" : "0";
+          } else if (pair.result === "0-1") {
+            resChar = isWhite ? "0" : "1";
+          } else if (pair.result === "½-½" || pair.result === "0.5-0.5") {
+            resChar = "=";
+          } else if (pair.result === "1-0F") {
+            resChar = isWhite ? "+" : "-";
+          } else if (pair.result === "0-1F") {
+            resChar = isWhite ? "-" : "+";
+          } else if (pair.result === "0-0F") {
+            resChar = "-";
+          } else {
+            throw new Error(
+              `Invalid game result for ${p.name} in round ${r + 1}.`
+            );
+          }
+        }
+      }
+
+      line += `  ${oppId} ${color} ${resChar}`;
+    }
+
+    bodyLines.push(line);
+  });
+
+  const headerLines = hasPlaceholders
+    ? [
+        "### Replace the following placeholders within their fixed-width fields:",
+        "### ?: sex code (m or w), immediately followed by the three-character title field, with no separator.",
+        "### (_E): FIDE Elo rating (4 characters)",
+        "### (F): FIDE federation code (3 characters)",
+        "### (__FIDE ID): numeric FIDE ID (up to 11 characters)",
+        "### (Birth Dt): birth date in YYYY/MM/DD format (10 characters)",
+        "### Remove these comment lines before submitting the TRF file."
+      ]
+    : [];
+
+  return [...headerLines, ...bodyLines].join("\r\n") + "\r\n";
+}
+
+function saveTRF() {
+  if (
+    !tournament ||
+    !Array.isArray(tournament.players) ||
+    tournament.players.length === 0
+  ) {
+    message("There is no tournament to export.", "warning");
+    return;
+  }
+
+  const standardScoring =
+    tournament.winPoints === 1 &&
+    tournament.drawPoints === 0.5 &&
+    tournament.lossPoints === 0 &&
+    tournament.pabPoints === 1;
+
+  if (!standardScoring) {
+    const proceed = confirm(
+      "This tournament uses nonstandard scoring or a nonstandard " +
+      "pairing-allocated bye award.\n\n" +
+      `Win / draw / loss: ${tournament.winPoints} / ` +
+      `${tournament.drawPoints} / ${tournament.lossPoints}\n` +
+      `Pairing-allocated bye: ${tournament.pabPoints}\n\n` +
+      "The TRF result codes do not describe these settings. " +
+      "Inform the recipient separately. Continue exporting?"
+    );
+    if (!proceed) return;
+  }
+
+  try {
+    const content = generateTRF();
+    if (!content) throw new Error("No TRF content was generated.");
+
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+
+    const cleanName = String(tournament.name || "winther_swiss_tournament")
+      .trim()
+      .replace(/[^\w\-]+/g, "_");
+
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, "0");
+    const dd = String(today.getDate()).padStart(2, "0");
+    const dateStr = `${yyyy}-${mm}-${dd}`;
+
+    a.download = cleanName
+      ? `TRF16_${cleanName}_${dateStr}.txt`
+      : `TRF16_${dateStr}.txt`;
+
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (error) {
+    console.error(error);
+    message(`Could not generate TRF file: ${error.message}`, "error");
+  }
+}
+
+/* ========================================================================== */
+/* INITIALIZATION                                                             */
+/* ========================================================================== */
+
+(function initialize() {
+  let restored = false;
+
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      tournament = normalizeTournament(JSON.parse(saved));
+      restored = true;
+    }
+  } catch (error) {
+    console.error("Storage restore error:", error);
+  }
+
+  $("tName").addEventListener("change", event => {
+    tournament.name = event.target.value;
+    autoSave();
+    updatePrintTitle();
+  });
+
+  $("tRounds").addEventListener("change", event => {
+    guarded(() => {
+      tournament.totalRounds = numberValue(
+        event.target.value,
+        "number of rounds",
+        1,
+        30,
+        true
+      );
+      autoSave();
+    });
+  });
+
+  $("tColor").addEventListener("change", event => {
+    tournament.initialColor = event.target.value;
+    autoSave();
+  });
+
+  function checkPabWarning() {
+    if (tournament.pabPoints !== tournament.winPoints) {
+      message(
+        `Other values than ${tournament.winPoints} have been deprecated by FIDE.`,
+        "warning"
+      );
+    } else {
+      message("Settings saved automatically.", "");
+    }
+  }
+
+  $("tPab").addEventListener("change", event => {
+    guarded(() => {
+      tournament.pabPoints = numberValue(
+        event.target.value,
+        "pairing-allocated bye points",
+        0,
+        100
+      );
+      autoSave();
+      checkPabWarning();
+    });
+  });
+
+  $("tPoints").addEventListener("change", event => {
+    const [win, draw, loss] = event.target.value.split(",").map(Number);
+    tournament.winPoints = win;
+    tournament.drawPoints = draw;
+    tournament.lossPoints = loss;
+    tournament.pabPoints = win;
+
+    renderPabOptions(win, draw, win);
+
+    if (!bakuAllowedForScoring()) {
+      tournament.bakuPoints = 0;
+      $("tBaku").value = "0";
+    }
+
+    updateControls();
+    autoSave();
+    checkPabWarning();
+  });
+
+  $("tBaku").addEventListener("change", event => {
+    tournament.bakuPoints =
+      event.target.value === "1" && bakuAllowedForScoring() ? 1 : 0;
+    $("tBaku").value = String(tournament.bakuPoints);
+    autoSave();
+  });
+
+  document.querySelectorAll('input[name="tTiebreak"]').forEach(radio => {
+    radio.addEventListener("change", event => {
+      tournament.tieBreakSystem =
+        event.target.value === "fide" ? "fide" : "wnt";
+      renderSettings();
+      renderStandings();
+      updatePrintTitle();
+      autoSave();
+    });
+  });
+
+  rebuildState();
+  renderAll();
+
+  const savedTab = localStorage.getItem(TAB_STORAGE_KEY);
+  if (savedTab && ["setup", "pairings", "standings", "history"].includes(savedTab)) {
+    showTab(savedTab);
+  }
+
+  if (restored) {
+    message("Tournament recovered from your previous session.", "success");
+  }
+})();
+
+/* Disable keyboard arrows and wheel scrolling on numeric/select inputs */
+["tRounds", "tPab"].forEach(id => {
+  const input = $(id);
+  if (input) {
+    input.addEventListener("keydown", e => {
+      if (["ArrowUp", "ArrowDown", "PageUp", "PageDown"].includes(e.key)) {
+        e.preventDefault();
+      }
+    });
+    input.addEventListener(
+      "wheel",
+      e => {
+        e.preventDefault();
+      },
+      { passive: false }
+    );
+  }
+});
+</script>
+
+</body>
+</html>
