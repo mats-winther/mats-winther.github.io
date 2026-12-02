@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Winther Färgblockschweizer för schack direkt i webbläsaren.">
+<meta name="description" content="Färgblockschweizer Turneringshanterare för schack direkt i webbläsaren.">
 <meta name="author" content="Mats Winther">
 <meta name="keywords" content="lottningsprogram, turneringshanterare, gratis, fritt, schack, schweizer, färgblock, webbaserat">
 <link rel="canonical" href="https://mats-winther.github.io/fbschweizer.htm">
-<title>Winther Färgblockschweizer</title>
+<title>Färgblockschweizer Turneringshanterare</title>
 <style>
   :root {
     --primary: #1e3a8a;
@@ -111,7 +111,7 @@
 <body>
 
 <div class="container">
-  <h1>Winther Färgblockschweizer</h1>
+  <h1>Färgblockschweizer Turneringshanterare</h1>
 
   <!-- Settings -->
   <div id="setup-section" class="settings-section">
@@ -154,9 +154,9 @@
     </div>
 
     <div class="rules-box">
-      <h3>Lottningssystem: Winthers färgblockschweizer</h3>
+      <h3>Lottningssystem: Färgblockschweizer</h3>
       <p>
-        Winthers färgblockschweizer bygger på premissen att dubbla färgsekvenser är en fördel snarare än en nackdel för spelarna. Därför tilldelar algoritmen i första hand färger i tvåpartiblock. När detta inte är möjligt används enstaka färg i första hand – vilket maximerar antalet tvårondsblock och undviker trippla färger – och endast som en sista utväg tilldelas ett trepartiblock. Systemet är det första schweizersystem som uppnår perfekt färgbalans i turneringar med ett jämnt antal ronder. I turneringar med ett udda antal ronder begränsas färgobalansen till högst ±1 för varje spelare.
+        Färgblockschweizer bygger på premissen att dubbla färgsekvenser är en fördel snarare än en nackdel för spelarna. Därför tilldelar algoritmen i första hand färger i tvåpartiblock. När detta inte är möjligt används enstaka en färg i första hand och endast som en sista utväg tilldelas ett trepartiblock. Systemet är det första schweizersystem som uppnår perfekt färgbalans i turneringar med ett jämnt antal ronder. I turneringar med ett udda antal ronder begränsas färgobalansen till högst ±1 för varje spelare.
       </p>
       <ul>
         <li><strong>Rond 1:</strong> Vid färre än 16 spelare paras den övre halvan av seedningslistan mot den undre halvan i seedningsordning (seed 1 får vit, seed 2 svart osv. i den övre halvan, och omvänt i den undre halvan). Vid 16 eller fler spelare delas fältet efter rating in i tre grupper: A (högst rankade), B och C (lägst rankade). Grupperna A och B ska vara lika stora och ha ett jämnt antal spelare, medan grupp C är lika stor som eller större än de övriga. Grupp A möter grupp B, medan grupp C lottas separat. Färgerna växlar nedåt genom grupp A och tilldelas omvänt i de övriga grupperna. Vid udda antal spelare blandas de 6 lägst seedade spelarna (eller den undre halvan vid färre än 11 spelare) före lottning så att frironden lottas slumpmässigt bland dem snarare än att alltid gå till den lägst seedade spelaren.</li>
@@ -318,7 +318,7 @@ Pᵢ / N = motståndarens poängkvot (decimaltal mellan 0 och 1)</div>
       <a href="https://mats-winther.github.io/bg/schacklottning.htm" style="text-decoration:none;" target="_blank" rel="noopener noreferrer">Schacklottning: en genomgång av Monrad, Schweizer och Berger</a>.<br>
       <a href="https://mats-winther.github.io/bg/schweizerargument.htm" style="text-decoration:none;" target="_blank" rel="noopener noreferrer">Ett försvar för standard-schweizer framför moderna FIDE-lottningssystem</a>.
     </p>
-    <p class="small-note">Winther Färgblockschweizer utvecklades av Mats Winther i november 2026.<br>&nbsp;</p>
+    <p class="small-note">Färgblockschweizer Turneringshanterare utvecklades av Mats Winther i november 2026.<br>&nbsp;</p>
     <div class="btn-bar" style="justify-content: flex-end; margin-top: 0;">
       <button type="button" onclick="closeWntModal()">Stäng</button>
     </div>
@@ -955,7 +955,7 @@ function startTournament() {
     return;
   }
 
-  state.name = document.getElementById('tournament-name').value.trim() || 'Winther Färgblockschweizer-turnering';
+  state.name = document.getElementById('tournament-name').value.trim() || 'Färgblockschweizer-turnering';
   const rounds = parseInt(document.getElementById('round-count').value, 10);
   if (!Number.isInteger(rounds) || rounds < 1) {
     alert('Antal ronder måste vara minst 1.');
@@ -1011,7 +1011,7 @@ function simulateTournament() {
     return;
   }
 
-  state.name = document.getElementById('tournament-name').value.trim() || 'Winther Färgblockschweizer-turnering';
+  state.name = document.getElementById('tournament-name').value.trim() || 'Färgblockschweizer-turnering';
   const rounds = parseInt(document.getElementById('round-count').value, 10);
   if (!Number.isInteger(rounds) || rounds < 1) {
     alert('Antal ronder måste vara minst 1.');
@@ -1889,7 +1889,7 @@ function showFinalStandings() {
   recalculateTiebreaks();
   document.getElementById('final-section').style.display = 'block';
 
-  const tName = (state.name || 'Winther Färgblockschweizer-turnering').trim();
+  const tName = (state.name || 'Färgblockschweizer-turnering').trim();
   document.getElementById('final-standings-title').textContent = `🏆 ${tName} — Slutresultat`;
 
   fillHeaderRow(

@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Winther Block-Colour Swiss, a tournament handler for chess directly in the browser.">
+<meta name="description" content="Block-Colour Swiss, a tournament handler for chess directly in the browser.">
 <meta name="author" content="Mats Winther">
 <meta name="keywords" content="pairing program, tournament handler, free, chess, Swiss, colour blocks, web-based">
 <link rel="canonical" href="https://mats-winther.github.io/bcswiss.htm">
-<title>Winther Block-Colour Swiss</title>
+<title>Block-Colour Swiss Tournament Handler</title>
 <style>
   :root {
     --primary: #1e3a8a;
@@ -111,7 +111,7 @@
 <body>
 
 <div class="container">
-  <h1>Winther Block-Colour Swiss</h1>
+  <h1>Block-Colour Swiss Tournament Handler</h1>
 
   <!-- Settings -->
   <div id="setup-section" class="settings-section">
@@ -154,9 +154,9 @@
     </div>
 
     <div class="rules-box">
-      <h3>Pairing System: Winther Block-Colour Swiss</h3>
+      <h3>Pairing System: Block-Colour Swiss</h3>
 <p>
-Winther Block-Colour Swiss is based on the premise that double colour sequences are advantageous rather than detrimental to players. Accordingly, the algorithm preferentially assigns colours in blocks of two. When this is not possible, it falls back to single colours first—maximizing the number of two-round blocks and avoiding triple colours—and uses blocks of three only as a last resort. It is the first Swiss pairing system to achieve perfect colour balance in tournaments with an even number of rounds. In tournaments with an odd number of rounds, colour imbalance is restricted to ±1 for every player.
+The Block-Colour Swiss is based on the premise that double colour sequences are advantageous rather than detrimental to players. Accordingly, the algorithm preferentially assigns colours in blocks of two. When this is not possible, it falls back to single colours first and uses blocks of three only as a last resort. It is the first Swiss pairing system to achieve perfect colour balance in tournaments with an even number of rounds. In tournaments with an odd number of rounds, colour imbalance is restricted to ±1 for every player.
 </p>
       <ul>
 <li><strong>Round 1:</strong> With fewer than 16 players, the top half of the seed list is paired against the bottom half in seeding order (Seed #1 White, Seed #2 Black… in the top half, and opposite in the bottom half). With 16 or more players, the field is partitioned by rating into three groups—A (top), B, and C (bottom)—where A and B have equal even sizes and C is largest or equally large; Group A meets Group B while Group C is paired separately, with alternating colours down Group A and opposite in the rest. With an odd number of players, the lowest 6 players (or the bottom half when fewer than 11 players) are scrambled before pairing so the bye is drawn at random among them rather than always going to the lowest seed.</li>
@@ -317,7 +317,7 @@ Pᵢ / N = opponent's score share (ratio expressed as a decimal between 0 and 1)
       See also:<br>
       <a href="https://mats-winther.github.io/bg/chesspairing.htm" style="text-decoration:none;" target="_blank" rel="noopener noreferrer">Chess pairings: a review of Monrad, Swiss, and Berger</a>.<br>
       <a href="https://mats-winther.github.io/bg/swissargument.htm" style="text-decoration:none;" target="_blank" rel="noopener noreferrer">A Case for Standard Swiss Pairing over Modern FIDE Pairing Systems</a>.
-<p class="small-note">The Block-Colour Tournament Handler was developed by Mats Winther in November 2026.<br>&nbsp;</p>
+<p class="small-note">The Block-Colour Swiss Tournament Handler was developed by Mats Winther in November 2026.<br>&nbsp;</p>
     </p>
     <div class="btn-bar" style="justify-content: flex-end; margin-top: 0;">
       <button type="button" onclick="closeWntModal()">Close</button>
