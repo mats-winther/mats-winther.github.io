@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Pairing System Evaluator: simulate and compare FIDE Dutch, Dubov, Burstein, Lim, and Club Swiss pairing systems.">
+<meta name="description" content="Pairing System Evaluator: simulate and compare Winther Swiss, FIDE Dutch, Dubov, Burstein, Lim, and Club Swiss pairing systems.">
 <meta name="author" content="Mats Winther">
 <title>Pairing System Evaluator</title>
 <style>
@@ -95,19 +95,20 @@
     <div class="settings-grid">
       <div>
         <label for="round-count">Number of Rounds</label>
-        <input type="number" id="round-count" value="7" min="1" max="30">
+        <input type="number" id="round-count" value="8" min="1" max="30">
       </div>
     </div>
 
     <div class="rules-box">
       <h3>Evaluated Pairing Systems</h3>
       <ul>
+        <li><strong>Winther Swiss:</strong> Block-Colour Swiss with Global Weighted Blossom, soft S1/S2 geometry, and disruption rotation (<code>WintherSwissCore</code>).</li>
         <li><strong>FIDE Dutch (2026):</strong> Reference Dutch Swiss pairing engine (<code>Dutch2026Core</code>).</li>
         <li><strong>FIDE Dubov (2026):</strong> Reference Dubov Swiss pairing engine (<code>Dubov2026Core</code>).</li>
         <li><strong>FIDE Burstein (2026):</strong> Reference Burstein Swiss pairing engine with Dutch seeding (<code>Burstein2026Core</code>).</li>
         <li><strong>FIDE Lim (2026):</strong> Reference Lim Swiss pairing engine (<code>LimCore</code>).</li>
         <li><strong>Club Swiss:</strong> Randomized A/B/C group seeding + top-down Swiss pairing.</li>
-        <li><strong>Consistent Game Outcomes:</strong> Game results are generated from rating differences in the first simulation (Dutch) and reused for the same opponent matchups in subsequent simulations. Final standings for all systems are ranked by Points, Buchholz Cut 1 (BH-1), Buchholz (BH), and Sonneborn-Berger (SB).</li>
+        <li><strong>Consistent Game Outcomes:</strong> Game results are generated from rating differences in the first simulation (Winther Swiss) and reused for the same opponent matchups in subsequent simulations. Final standings for all systems are ranked by Points, Buchholz Cut 1 (BH-1), Buchholz (BH), and Sonneborn-Berger (SB).</li>
       </ul>
     </div>
 
@@ -149,6 +150,1873 @@
 
 <script>
 "use strict";
+
+/* ========================================================================== */
+/* WINTHER SWISS PAIRING CORE (SELF-CONTAINED FOR WEB WORKER SERIALIZATION)   */
+/* ========================================================================== */
+
+function WintherSwissCore() {
+  const VERSION = "winther-swiss-2026-1";
+
+  const COST_SINGLE_FINAL = 10;
+  const COST_SINGLE_INTERIOR = 11;
+  const COST_TRIPLE = 1000;
+  const COST_IMBALANCE = 100000;
+  const COST_FOUR = 1000000000;
+
+  function fault(code, message) {
+    const error = new Error(message);
+    error.code = code;
+    return error;
+  }
+
+  function shuffleArray(arr, rng = Math.random) {
+    const res = [...arr];
+    for (let i = res.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [res[i], res[j]] = [res[j], res[i]];
+    }
+    return res;
+  }
+
+  function scrambleTail(arr, count, rng = Math.random) {
+    const n = Math.min(count, arr.length);
+    if (n <= 1) return [...arr];
+    return [
+      ...arr.slice(0, arr.length - n),
+      ...shuffleArray(arr.slice(arr.length - n), rng)
+    ];
+  }
+
+  function getGroupABSize(n) {
+    return Math.floor(n / 6) * 2;
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* EXACT REMAINING-ROUNDS BLOCK-COLOUR DP                                   */
+  /* ------------------------------------------------------------------------ */
+
+  const dpCache = new Map();
+
+  function closeBlockCost(runLen, isFinal) {
+    if (runLen === 1) return isFinal ? COST_SINGLE_FINAL : COST_SINGLE_INTERIOR;
+    if (runLen === 3) return COST_TRIPLE;
+    return 0;
+  }
+
+  function dpFuture(diff, lastSign, runLen, rem) {
+    if (rem <= 0) {
+      const balExcess = Math.max(0, Math.abs(diff) - 1);
+      return balExcess * balExcess * COST_IMBALANCE + closeBlockCost(runLen, true);
+    }
+
+    const key = `${diff},${lastSign},${runLen},${rem}`;
+    const cached = dpCache.get(key);
+    if (cached !== undefined) return cached;
+
+    let best;
+    if (lastSign === 0) {
+      const optW = dpFuture(diff + 1, 1, 1, rem - 1);
+      const optB = dpFuture(diff - 1, -1, 1, rem - 1);
+      best = Math.min(optW, optB);
+    } else {
+      const sameRun = runLen + 1;
+      const sameStep = sameRun >= 4 ? COST_FOUR : 0;
+      const costSame =
+        sameStep + dpFuture(diff + lastSign, lastSign, Math.min(sameRun, 4), rem - 1);
+
+      const switchSign = -lastSign;
+      const switchStep = closeBlockCost(runLen, false);
+      const costSwitch =
+        switchStep + dpFuture(diff + switchSign, switchSign, 1, rem - 1);
+
+      best = Math.min(costSame, costSwitch);
+    }
+
+    dpCache.set(key, best);
+    return best;
+  }
+
+  function unpackDpCost(dpCost) {
+    const fourUnits = Math.floor(dpCost / COST_FOUR);
+    const remFour = dpCost - fourUnits * COST_FOUR;
+    const balUnits = Math.floor(remFour / COST_IMBALANCE);
+    const remBal = remFour - balUnits * COST_IMBALANCE;
+    const tripleUnits = Math.floor(remBal / COST_TRIPLE);
+    const singleCost = remBal - tripleUnits * COST_TRIPLE;
+    return { dpCost, fourUnits, balUnits, tripleUnits, singleCost };
+  }
+
+  function getColorStats(playedColors) {
+    const history = playedColors || [];
+    let whites = 0;
+    let blacks = 0;
+    let lastColor = null;
+    let runLen = 0;
+    let closedSingles = 0;
+    let closedTriples = 0;
+    let closedFourPlus = 0;
+
+    for (let i = 0; i < history.length; i++) {
+      const c = String(history[i]).toUpperCase();
+      if (c !== "W" && c !== "B") continue;
+
+      if (c === "W") whites++;
+      else blacks++;
+
+      if (c === lastColor) {
+        runLen++;
+      } else {
+        if (lastColor !== null) {
+          if (runLen === 1) closedSingles++;
+          else if (runLen === 3) closedTriples++;
+          else if (runLen >= 4) closedFourPlus++;
+        }
+        lastColor = c;
+        runLen = 1;
+      }
+    }
+
+    const disruptionScore =
+      closedSingles * 1 + closedTriples * 3 + closedFourPlus * 6;
+
+    return {
+      whites,
+      blacks,
+      diff: whites - blacks,
+      lastColor,
+      runLen,
+      closedSingles,
+      closedTriples,
+      closedFourPlus,
+      disruptionScore
+    };
+  }
+
+  function evalPlayerColor(stats, color, remAfter) {
+    const sign = color === "W" ? 1 : -1;
+    const prevSign =
+      stats.lastColor === "W" ? 1 : stats.lastColor === "B" ? -1 : 0;
+    const newDiff = stats.diff + sign;
+
+    let immediatePenalty = 0;
+    let newRun;
+    let newDisruptionWeight = 0;
+
+    if (prevSign === 0) {
+      newRun = 1;
+    } else if (sign === prevSign) {
+      newRun = stats.runLen + 1;
+      if (newRun === 3) newDisruptionWeight += 3;
+      if (newRun >= 4) {
+        immediatePenalty += COST_FOUR;
+        newDisruptionWeight += 6;
+      }
+    } else {
+      immediatePenalty += closeBlockCost(stats.runLen, false);
+      if (stats.runLen === 1) newDisruptionWeight += 1;
+      newRun = 1;
+    }
+
+    if (remAfter === 0 && newRun === 1) {
+      newDisruptionWeight += 1;
+    }
+
+    const dpCost =
+      immediatePenalty + dpFuture(newDiff, sign, Math.min(newRun, 4), remAfter);
+    const unpacked = unpackDpCost(dpCost);
+
+    const dPrev = stats.disruptionScore;
+    const disruptionDelta =
+      newDisruptionWeight > 0
+        ? (dPrev + newDisruptionWeight) * (dPrev + newDisruptionWeight) -
+          dPrev * dPrev
+        : 0;
+
+    return {
+      ...unpacked,
+      immediateRun: newRun,
+      immediateRun3: newRun === 3 ? 1 : 0,
+      immediateRun4: newRun >= 4 ? 1 : 0,
+      immediateSingle:
+        prevSign !== 0 && sign !== prevSign && stats.runLen === 1 ? 1 : 0,
+      immediateAbsDiff: Math.abs(newDiff),
+      disruptionDelta
+    };
+  }
+
+  function evalPlayerBye(stats, remAfter) {
+    const prevSign =
+      stats.lastColor === "W" ? 1 : stats.lastColor === "B" ? -1 : 0;
+    const dpCost = dpFuture(
+      stats.diff,
+      prevSign,
+      Math.min(stats.runLen, 4),
+      remAfter
+    );
+    return unpackDpCost(dpCost);
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* EDMONDS' GENERAL-GRAPH MAXIMUM-WEIGHT MAXIMUM-CARDINALITY MATCHING       */
+  /* Exact BigInt primal-dual algorithm (Galil / van Rantwijk formulation)    */
+  /* ------------------------------------------------------------------------ */
+
+  function maxWeightMatching(nvertex, edges, tick = () => {}) {
+    if (nvertex === 0) return new Int32Array(0);
+    const nedge = edges.length;
+    if (nedge === 0) return new Int32Array(nvertex).fill(-1);
+
+    let maxweight = 0n;
+    const endpoint = new Int32Array(2 * nedge);
+    const neighbend = Array.from({ length: nvertex }, () => []);
+
+    for (let k = 0; k < nedge; k++) {
+      const e = edges[k];
+      const u = e[0];
+      const v = e[1];
+      const w = e[2];
+      if (w > maxweight) maxweight = w;
+      endpoint[2 * k] = u;
+      endpoint[2 * k + 1] = v;
+      neighbend[u].push(2 * k + 1);
+      neighbend[v].push(2 * k);
+    }
+
+    const mate = new Int32Array(nvertex).fill(-1);
+    const label = new Int32Array(2 * nvertex);
+    const labelend = new Int32Array(2 * nvertex).fill(-1);
+    const inblossom = new Int32Array(nvertex);
+    for (let i = 0; i < nvertex; i++) inblossom[i] = i;
+
+    const blossomparent = new Int32Array(2 * nvertex).fill(-1);
+    const blossomchilds = new Array(2 * nvertex).fill(null);
+    const blossombase = new Int32Array(2 * nvertex).fill(-1);
+    for (let i = 0; i < nvertex; i++) blossombase[i] = i;
+
+    const blossomendps = new Array(2 * nvertex).fill(null);
+    const bestedge = new Int32Array(2 * nvertex).fill(-1);
+    const blossombestedges = new Array(2 * nvertex).fill(null);
+
+    const unusedblossoms = [];
+    for (let b = nvertex; b < 2 * nvertex; b++) unusedblossoms.push(b);
+
+    const dualvar = new Array(2 * nvertex);
+    for (let i = 0; i < nvertex; i++) dualvar[i] = maxweight;
+    for (let i = nvertex; i < 2 * nvertex; i++) dualvar[i] = 0n;
+
+    const allowedge = new Uint8Array(nedge);
+    let queue = [];
+    let qhead = 0;
+
+    function at(arr, idx) {
+      const len = arr.length;
+      return arr[((idx % len) + len) % len];
+    }
+
+    function slack(k) {
+      const e = edges[k];
+      return dualvar[e[0]] + dualvar[e[1]] - 2n * e[2];
+    }
+
+    function blossomLeaves(b) {
+      if (b < nvertex) return [b];
+      const out = [];
+      const stack = [b];
+      while (stack.length > 0) {
+        const cur = stack.pop();
+        const childs = blossomchilds[cur];
+        for (let i = 0; i < childs.length; i++) {
+          const t = childs[i];
+          if (t < nvertex) out.push(t);
+          else stack.push(t);
+        }
+      }
+      return out;
+    }
+
+    function assignLabel(w, t, p) {
+      const b = inblossom[w];
+      label[w] = label[b] = t;
+      labelend[w] = labelend[b] = p;
+      bestedge[w] = bestedge[b] = -1;
+
+      if (t === 1) {
+        const leaves = blossomLeaves(b);
+        for (let i = 0; i < leaves.length; i++) {
+          queue.push(leaves[i]);
+        }
+      } else if (t === 2) {
+        const base = blossombase[b];
+        assignLabel(endpoint[mate[base]], 1, mate[base] ^ 1);
+      }
+    }
+
+    function scanBlossom(v, w) {
+      const path = [];
+      let base = -1;
+
+      while (v !== -1 || w !== -1) {
+        tick();
+        if (v === -1) {
+          const tmp = v;
+          v = w;
+          w = tmp;
+          continue;
+        }
+        let b = inblossom[v];
+        if (label[b] & 4) {
+          base = blossombase[b];
+          break;
+        }
+        path.push(b);
+        label[b] = 5;
+
+        if (labelend[b] === -1) {
+          v = -1;
+        } else {
+          v = endpoint[labelend[b]];
+          b = inblossom[v];
+          v = endpoint[labelend[b]];
+        }
+
+        if (w !== -1) {
+          const tmp = v;
+          v = w;
+          w = tmp;
+        }
+      }
+
+      for (let i = 0; i < path.length; i++) {
+        label[path[i]] = 1;
+      }
+
+      return base;
+    }
+
+    function addBlossom(base, k) {
+      let v = edges[k][0];
+      let w = edges[k][1];
+      const bb = inblossom[base];
+      let bv = inblossom[v];
+      let bw = inblossom[w];
+
+      const b = unusedblossoms.pop();
+      blossombase[b] = base;
+      blossomparent[b] = -1;
+      blossomparent[bb] = b;
+
+      const path = [];
+      const endps = [];
+
+      while (bv !== bb) {
+        blossomparent[bv] = b;
+        path.push(bv);
+        endps.push(labelend[bv]);
+        v = endpoint[labelend[bv]];
+        bv = inblossom[v];
+      }
+
+      path.push(bb);
+      path.reverse();
+      endps.reverse();
+      endps.push(2 * k);
+
+      while (bw !== bb) {
+        blossomparent[bw] = b;
+        path.push(bw);
+        endps.push(labelend[bw] ^ 1);
+        w = endpoint[labelend[bw]];
+        bw = inblossom[w];
+      }
+
+      blossomchilds[b] = path;
+      blossomendps[b] = endps;
+      label[b] = 1;
+      labelend[b] = labelend[bb];
+      dualvar[b] = 0n;
+
+      const leaves = blossomLeaves(b);
+      for (let i = 0; i < leaves.length; i++) {
+        const leaf = leaves[i];
+        if (label[inblossom[leaf]] === 2) {
+          queue.push(leaf);
+        }
+        inblossom[leaf] = b;
+      }
+
+      const bestedgeto = new Int32Array(2 * nvertex).fill(-1);
+
+      for (let i = 0; i < path.length; i++) {
+        const sub = path[i];
+        let nblists;
+        if (blossombestedges[sub] === null) {
+          const subLeaves = blossomLeaves(sub);
+          const list = [];
+          for (let li = 0; li < subLeaves.length; li++) {
+            const adj = neighbend[subLeaves[li]];
+            for (let ai = 0; ai < adj.length; ai++) {
+              list.push(adj[ai] >> 1);
+            }
+          }
+          nblists = list;
+        } else {
+          nblists = blossombestedges[sub];
+        }
+
+        for (let ni = 0; ni < nblists.length; ni++) {
+          tick();
+          const ek = nblists[ni];
+          let ei = edges[ek][0];
+          let ej = edges[ek][1];
+          if (inblossom[ej] === b) {
+            const tmp = ei;
+            ei = ej;
+            ej = tmp;
+          }
+          const bj = inblossom[ej];
+          if (
+            bj !== b &&
+            label[bj] === 1 &&
+            (bestedgeto[bj] === -1 || slack(ek) < slack(bestedgeto[bj]))
+          ) {
+            bestedgeto[bj] = ek;
+          }
+        }
+
+        blossombestedges[sub] = null;
+        bestedge[sub] = -1;
+      }
+
+      const bbest = [];
+      let bestk = -1;
+      let bests = 0n;
+
+      for (let bj = 0; bj < 2 * nvertex; bj++) {
+        const ek = bestedgeto[bj];
+        if (ek !== -1) {
+          bbest.push(ek);
+          const s = slack(ek);
+          if (bestk === -1 || s < bests) {
+            bestk = ek;
+            bests = s;
+          }
+        }
+      }
+
+      blossombestedges[b] = bbest;
+      bestedge[b] = bestk;
+    }
+
+    function expandBlossom(b, endstage) {
+      const childs = blossomchilds[b];
+      const endps = blossomendps[b];
+
+      for (let i = 0; i < childs.length; i++) {
+        const s = childs[i];
+        blossomparent[s] = -1;
+        if (s < nvertex) {
+          inblossom[s] = s;
+        } else if (endstage && dualvar[s] === 0n) {
+          expandBlossom(s, endstage);
+        } else {
+          const leaves = blossomLeaves(s);
+          for (let li = 0; li < leaves.length; li++) {
+            inblossom[leaves[li]] = s;
+          }
+        }
+      }
+
+      if (!endstage && label[b] === 2) {
+        const entrychild = inblossom[endpoint[labelend[b] ^ 1]];
+        let j = childs.indexOf(entrychild);
+        let jstep;
+        let endptrick;
+
+        if (j & 1) {
+          j -= childs.length;
+          jstep = 1;
+          endptrick = 0;
+        } else {
+          jstep = -1;
+          endptrick = 1;
+        }
+
+        let p = labelend[b];
+        while (j !== 0) {
+          label[endpoint[p ^ 1]] = 0;
+          label[endpoint[at(endps, j - endptrick) ^ endptrick ^ 1]] = 0;
+          assignLabel(endpoint[p ^ 1], 2, p);
+          allowedge[at(endps, j - endptrick) >> 1] = 1;
+          j += jstep;
+          p = at(endps, j - endptrick) ^ endptrick;
+          allowedge[p >> 1] = 1;
+          j += jstep;
+        }
+
+        let bv = at(childs, j);
+        label[endpoint[p ^ 1]] = label[bv] = 2;
+        labelend[endpoint[p ^ 1]] = labelend[bv] = p;
+        bestedge[bv] = -1;
+
+        j += jstep;
+        while (at(childs, j) !== entrychild) {
+          bv = at(childs, j);
+          if (label[bv] === 1) {
+            j += jstep;
+            continue;
+          }
+          const leaves = blossomLeaves(bv);
+          let v = -1;
+          for (let li = 0; li < leaves.length; li++) {
+            if (label[leaves[li]] !== 0) {
+              v = leaves[li];
+              break;
+            }
+          }
+          if (v !== -1) {
+            label[v] = 0;
+            label[endpoint[mate[blossombase[bv]]]] = 0;
+            assignLabel(v, 2, labelend[v]);
+          }
+          j += jstep;
+        }
+      }
+
+      label[b] = labelend[b] = -1;
+      blossomchilds[b] = blossomendps[b] = null;
+      blossombase[b] = -1;
+      blossombestedges[b] = null;
+      bestedge[b] = -1;
+      unusedblossoms.push(b);
+    }
+
+    function augmentBlossom(b, v) {
+      let t = v;
+      while (blossomparent[t] !== b) {
+        t = blossomparent[t];
+      }
+
+      if (t >= nvertex) {
+        augmentBlossom(t, v);
+      }
+
+      const childs = blossomchilds[b];
+      const endps = blossomendps[b];
+      const i = childs.indexOf(t);
+      let j = i;
+      let jstep;
+      let endptrick;
+
+      if (j & 1) {
+        j -= childs.length;
+        jstep = 1;
+        endptrick = 0;
+      } else {
+        jstep = -1;
+        endptrick = 1;
+      }
+
+      while (j !== 0) {
+        j += jstep;
+        t = at(childs, j);
+        const p = at(endps, j - endptrick) ^ endptrick;
+        if (t >= nvertex) {
+          augmentBlossom(t, endpoint[p]);
+        }
+        j += jstep;
+        t = at(childs, j);
+        if (t >= nvertex) {
+          augmentBlossom(t, endpoint[p ^ 1]);
+        }
+        mate[endpoint[p]] = p ^ 1;
+        mate[endpoint[p ^ 1]] = p;
+      }
+
+      blossomchilds[b] = childs.slice(i).concat(childs.slice(0, i));
+      blossomendps[b] = endps.slice(i).concat(endps.slice(0, i));
+      blossombase[b] = blossombase[blossomchilds[b][0]];
+    }
+
+    function augmentMatching(k) {
+      const v = edges[k][0];
+      const w = edges[k][1];
+      const ends = [
+        [v, 2 * k + 1],
+        [w, 2 * k]
+      ];
+
+      for (let ei = 0; ei < 2; ei++) {
+        let s = ends[ei][0];
+        let p = ends[ei][1];
+
+        while (true) {
+          const bs = inblossom[s];
+          if (bs >= nvertex) {
+            augmentBlossom(bs, s);
+          }
+          mate[s] = p;
+          if (labelend[bs] === -1) break;
+
+          const t = endpoint[labelend[bs]];
+          const bt = inblossom[t];
+          s = endpoint[labelend[bt]];
+          const j = endpoint[labelend[bt] ^ 1];
+          if (bt >= nvertex) {
+            augmentBlossom(bt, j);
+          }
+          mate[j] = labelend[bt];
+          p = labelend[bt] ^ 1;
+        }
+      }
+    }
+
+    for (let stage = 0; stage < nvertex; stage++) {
+      tick();
+      label.fill(0);
+      bestedge.fill(-1);
+      for (let b = nvertex; b < 2 * nvertex; b++) blossombestedges[b] = null;
+      allowedge.fill(0);
+      queue = [];
+      qhead = 0;
+
+      for (let v = 0; v < nvertex; v++) {
+        if (mate[v] === -1 && label[inblossom[v]] === 0) {
+          assignLabel(v, 1, -1);
+        }
+      }
+
+      let augmented = false;
+
+      while (true) {
+        while (qhead < queue.length && !augmented) {
+          const v = queue[qhead++];
+          const adj = neighbend[v];
+
+          for (let ai = 0; ai < adj.length; ai++) {
+            tick();
+            const p = adj[ai];
+            const k = p >> 1;
+            const w = endpoint[p];
+
+            if (inblossom[v] === inblossom[w]) continue;
+
+            let kslack = 0n;
+            if (!allowedge[k]) {
+              kslack = slack(k);
+              if (kslack <= 0n) allowedge[k] = 1;
+            }
+
+            if (allowedge[k]) {
+              if (label[inblossom[w]] === 0) {
+                assignLabel(w, 2, p ^ 1);
+              } else if (label[inblossom[w]] === 1) {
+                const base = scanBlossom(v, w);
+                if (base >= 0) {
+                  addBlossom(base, k);
+                } else {
+                  augmentMatching(k);
+                  augmented = true;
+                  break;
+                }
+              } else if (label[w] === 0) {
+                label[w] = 2;
+                labelend[w] = p ^ 1;
+              }
+            } else if (label[inblossom[w]] === 1) {
+              const b = inblossom[v];
+              if (bestedge[b] === -1 || kslack < slack(bestedge[b])) {
+                bestedge[b] = k;
+              }
+            } else if (label[w] === 0) {
+              if (bestedge[w] === -1 || kslack < slack(bestedge[w])) {
+                bestedge[w] = k;
+              }
+            }
+          }
+        }
+
+        if (augmented) break;
+
+        let deltatype = -1;
+        let delta = 0n;
+        let deltaedge = -1;
+        let deltablossom = -1;
+
+        for (let v = 0; v < nvertex; v++) {
+          if (label[inblossom[v]] === 0 && bestedge[v] !== -1) {
+            const d = slack(bestedge[v]);
+            if (deltatype === -1 || d < delta) {
+              delta = d;
+              deltatype = 2;
+              deltaedge = bestedge[v];
+            }
+          }
+        }
+
+        for (let b = 0; b < 2 * nvertex; b++) {
+          if (blossomparent[b] === -1 && label[b] === 1 && bestedge[b] !== -1) {
+            const d = slack(bestedge[b]) >> 1n;
+            if (deltatype === -1 || d < delta) {
+              delta = d;
+              deltatype = 3;
+              deltaedge = bestedge[b];
+            }
+          }
+        }
+
+        for (let b = nvertex; b < 2 * nvertex; b++) {
+          if (
+            blossombase[b] >= 0 &&
+            blossomparent[b] === -1 &&
+            label[b] === 2
+          ) {
+            const d = dualvar[b] >> 1n;
+            if (deltatype === -1 || d < delta) {
+              delta = d;
+              deltatype = 4;
+              deltablossom = b;
+            }
+          }
+        }
+
+        if (deltatype === -1) break;
+
+        for (let v = 0; v < nvertex; v++) {
+          const lv = label[inblossom[v]];
+          if (lv === 1) dualvar[v] -= delta;
+          else if (lv === 2) dualvar[v] += delta;
+        }
+
+        for (let b = nvertex; b < 2 * nvertex; b++) {
+          if (blossombase[b] >= 0 && blossomparent[b] === -1) {
+            if (label[b] === 1) dualvar[b] += 2n * delta;
+            else if (label[b] === 2) dualvar[b] -= 2n * delta;
+          }
+        }
+
+        if (deltatype === 2) {
+          allowedge[deltaedge] = 1;
+          let i = edges[deltaedge][0];
+          const j = edges[deltaedge][1];
+          if (label[inblossom[i]] === 0) i = j;
+          queue.push(i);
+        } else if (deltatype === 3) {
+          allowedge[deltaedge] = 1;
+          queue.push(edges[deltaedge][0]);
+        } else if (deltatype === 4) {
+          expandBlossom(deltablossom, false);
+        }
+      }
+
+      if (!augmented) break;
+
+      for (let b = nvertex; b < 2 * nvertex; b++) {
+        if (
+          blossomparent[b] === -1 &&
+          blossombase[b] >= 0 &&
+          label[b] === 1 &&
+          dualvar[b] === 0n
+        ) {
+          expandBlossom(b, true);
+        }
+      }
+    }
+
+    const result = new Int32Array(nvertex).fill(-1);
+    for (let v = 0; v < nvertex; v++) {
+      if (mate[v] !== -1) {
+        result[v] = endpoint[mate[v]];
+      }
+    }
+    return result;
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* STANDINGS COMPARISON & WEIGHTED BLOSSOM POOL SOLVER                      */
+  /* ------------------------------------------------------------------------ */
+
+  function compareRankedPlayers(a, b) {
+    if (b.score !== a.score) return b.score - a.score;
+    if (Math.abs(b.tb1 - a.tb1) > 1e-9) return b.tb1 - a.tb1;
+    if (Math.abs(b.tb2 - a.tb2) > 1e-9) return b.tb2 - a.tb2;
+    if (Math.abs(b.tb3 - a.tb3) > 1e-9) return b.tb3 - a.tb3;
+    return a.tpn - b.tpn;
+  }
+
+  function solveWeightedPool(poolPlayers, options, tick) {
+    const n = poolPlayers.length;
+    if (n === 0) {
+      return { pairs: [], pabId: null, summary: null };
+    }
+
+    const { remAfter, useS1S2 } = options;
+    const isOdd = n % 2 === 1;
+    const numVertices = isOdd ? n + 1 : n;
+    const byeVertex = isOdd ? n : -1;
+    const pairCount = numVertices / 2;
+
+    // Bracket geometry (within-bracket rank & size)
+    const bracketRank = new Int32Array(n);
+    const bracketSize = new Int32Array(n);
+    const bracketInfo = [];
+
+    let idx = 0;
+    while (idx < n) {
+      let end = idx + 1;
+      while (end < n && poolPlayers[end].score === poolPlayers[idx].score) {
+        end++;
+      }
+      const size = end - idx;
+      for (let k = idx; k < end; k++) {
+        bracketRank[k] = k - idx;
+        bracketSize[k] = size;
+      }
+      bracketInfo.push({
+        score: poolPlayers[idx].score,
+        size,
+        tpns: poolPlayers.slice(idx, end).map(p => p.tpn)
+      });
+      idx = end;
+    }
+
+    // Per-player DP evaluations & metadata
+    const meta = poolPlayers.map((p, i) => {
+      const stats = getColorStats(p.playedColors);
+      const evalW = evalPlayerColor(stats, "W", remAfter);
+      const evalB = evalPlayerColor(stats, "B", remAfter);
+      const evalBye = evalPlayerBye(stats, remAfter);
+      const floats = p.floats || [];
+      const prevFloat1 = floats.length >= 1 ? floats[floats.length - 1] : "-";
+      const prevFloat2 = floats.length >= 2 ? floats[floats.length - 2] : "-";
+      const totalFloats = floats.reduce(
+        (acc, f) => acc + (f === "D" || f === "U" ? 1 : 0),
+        0
+      );
+
+      return {
+        index: i,
+        stats,
+        evalW,
+        evalB,
+        evalBye,
+        bestBalUnits: Math.min(evalW.balUnits, evalB.balUnits),
+        bestTripleUnits: Math.min(evalW.tripleUnits, evalB.tripleUnits),
+        bestSingleCost: Math.min(evalW.singleCost, evalB.singleCost),
+        prevFloat1,
+        prevFloat2,
+        totalFloats,
+        oppSet: new Set(p.opponents || []),
+        eligibleBye: !p.hadPAB && !p.hadUnplayedWin
+      };
+    });
+
+    let minEligibleByeScore = Infinity;
+    if (isOdd) {
+      for (let i = 0; i < n; i++) {
+        if (meta[i].eligibleBye && poolPlayers[i].score < minEligibleByeScore) {
+          minEligibleByeScore = poolPlayers[i].score;
+        }
+      }
+      if (!Number.isFinite(minEligibleByeScore)) {
+        return null;
+      }
+    }
+
+    function evaluateOrientation(uIdx, vIdx, uGetsWhite) {
+      const wIdx = uGetsWhite ? uIdx : vIdx;
+      const bIdx = uGetsWhite ? vIdx : uIdx;
+      const wm = meta[wIdx];
+      const bm = meta[bIdx];
+      const we = wm.evalW;
+      const be = bm.evalB;
+
+      const c0 = we.immediateRun4 + be.immediateRun4 + we.fourUnits + be.fourUnits;
+      const c1 =
+        Math.max(0, we.balUnits - wm.bestBalUnits) +
+        Math.max(0, be.balUnits - bm.bestBalUnits);
+      const extraTriple =
+        Math.max(0, we.tripleUnits - wm.bestTripleUnits) +
+        Math.max(0, be.tripleUnits - bm.bestTripleUnits);
+      const immRun3 = we.immediateRun3 + be.immediateRun3;
+      const c3a = extraTriple * 4 + immRun3;
+      const c3b =
+        Math.max(0, we.singleCost - wm.bestSingleCost) +
+        Math.max(0, be.singleCost - bm.bestSingleCost);
+      const disruptionDelta = we.disruptionDelta + be.disruptionDelta;
+      const immAbsDiff = we.immediateAbsDiff + be.immediateAbsDiff;
+
+      return {
+        whiteIdx: wIdx,
+        blackIdx: bIdx,
+        maxRun: Math.max(we.immediateRun, be.immediateRun),
+        c0,
+        c1,
+        c3a,
+        c3b,
+        disruptionDelta,
+        immAbsDiff,
+        immRun3,
+        immSingle: we.immediateSingle + be.immediateSingle,
+        whitePrevWhites: wm.stats.whites
+      };
+    }
+
+    function pickBestOrientation(uIdx, vIdx) {
+      const o1 = evaluateOrientation(uIdx, vIdx, true);
+      const o2 = evaluateOrientation(uIdx, vIdx, false);
+
+      const cmp =
+        o1.c0 - o2.c0 ||
+        o1.c1 - o2.c1 ||
+        o1.c3a - o2.c3a ||
+        o1.c3b - o2.c3b ||
+        o1.disruptionDelta - o2.disruptionDelta ||
+        o1.immAbsDiff - o2.immAbsDiff ||
+        o1.whitePrevWhites - o2.whitePrevWhites ||
+        // Lower-ranked player (higher index) receives White on exact ties
+        o2.whiteIdx - o1.whiteIdx;
+
+      return cmp <= 0 ? o1 : o2;
+    }
+
+    // Build candidate edge records (all rematch-free edges + virtual BYE edges)
+    const rawEdges = [];
+
+    for (let u = 0; u < n; u++) {
+      const pu = poolPlayers[u];
+      const mu = meta[u];
+
+      for (let v = u + 1; v < n; v++) {
+        tick();
+        const pv = poolPlayers[v];
+        if (mu.oppSet.has(pv.id) || meta[v].oppSet.has(pu.id)) continue;
+
+        const orient = pickBestOrientation(u, v);
+        const gapUnits = Math.round(Math.abs(pu.score - pv.score) * 2);
+        const c2b = gapUnits * gapUnits;
+
+        let repeatFloat1 = 0;
+        let repeatFloat2 = 0;
+        let floatLoad = 0;
+        let c5 = 0;
+
+        if (pu.score === pv.score) {
+          if (useS1S2) {
+            const m = bracketSize[u];
+            const half = Math.floor(m / 2);
+            const ru = bracketRank[u];
+            const rv = bracketRank[v];
+            const sameHalf = (ru < half) === (rv < half) ? 1 : 0;
+            const slideDist = Math.abs(Math.abs(ru - rv) - half);
+            c5 = sameHalf * (m + 2) + slideDist;
+          } else {
+            c5 = Math.abs(u - v);
+          }
+        } else {
+          // u has higher score (poolPlayers sorted descending by score)
+          const hiIdx = pu.score > pv.score ? u : v;
+          const loIdx = hiIdx === u ? v : u;
+          const hiM = meta[hiIdx];
+          const loM = meta[loIdx];
+
+          if (hiM.prevFloat1 === "D") repeatFloat1++;
+          if (loM.prevFloat1 === "U") repeatFloat1++;
+          if (hiM.prevFloat2 === "D") repeatFloat2++;
+          if (loM.prevFloat2 === "U") repeatFloat2++;
+          floatLoad = hiM.totalFloats + loM.totalFloats;
+
+          // Prefer floating bottom of higher bracket to top of lower bracket
+          c5 = (bracketSize[hiIdx] - 1 - bracketRank[hiIdx]) + bracketRank[loIdx];
+        }
+
+        const c4 =
+          orient.disruptionDelta * 64 +
+          repeatFloat1 * 16 +
+          repeatFloat2 * 4 +
+          Math.min(floatLoad, 15);
+
+        const c6 = u + v;
+
+        rawEdges.push({
+          u,
+          v,
+          isBye: false,
+          orient,
+          gapUnits,
+          // 9-tier lexicographic cost vector:
+          // [0:run4, 1:extraBal, 2:byeScoreExcess, 3:triples,
+          //  4:scoreGapSq, 5:singles, 6:disruption+floatFairness,
+          //  7:S1S2/floatGeo, 8:tiebreak]
+          vec: [
+            orient.c0,
+            orient.c1,
+            0,
+            orient.c3a,
+            c2b,
+            orient.c3b,
+            c4,
+            c5,
+            c6
+          ]
+        });
+      }
+
+      if (isOdd && mu.eligibleBye) {
+        const eb = mu.evalBye;
+        const c0 = eb.fourUnits;
+        const c1 = Math.max(0, eb.balUnits - mu.bestBalUnits);
+        const c2a = Math.round((pu.score - minEligibleByeScore) * 2);
+        const c3a = Math.max(0, eb.tripleUnits - mu.bestTripleUnits) * 4;
+        const c3b = Math.max(0, eb.singleCost - mu.bestSingleCost);
+        // Prefer fewer unplayed games (Dutch C9), then lower standings rank
+        const c4 = (pu.unplayedCount || 0) * 64;
+        const c5 = n - 1 - u;
+        const c6 = n - 1 - u;
+
+        rawEdges.push({
+          u,
+          v: byeVertex,
+          isBye: true,
+          orient: null,
+          gapUnits: 0,
+          vec: [c0, c1, c2a, c3a, 0, c3b, c4, c5, c6]
+        });
+      }
+    }
+
+    // Pass 1: strictly forbid 4+ consecutive identical colours; Pass 2: fallback if needed
+    for (const allowRun4 of [false, true]) {
+      const activeEdges = allowRun4
+        ? rawEdges
+        : rawEdges.filter(e => e.isBye || e.orient.maxRun <= 3);
+
+      if (activeEdges.length < pairCount) continue;
+
+      const TIERS = 9;
+      const maxComp = new Array(TIERS).fill(0);
+      for (let i = 0; i < activeEdges.length; i++) {
+        const vec = activeEdges[i].vec;
+        for (let t = 0; t < TIERS; t++) {
+          if (vec[t] > maxComp[t]) maxComp[t] = vec[t];
+        }
+      }
+
+      const mult = new Array(TIERS);
+      let scale = 1n;
+      const P = BigInt(pairCount);
+      for (let t = TIERS - 1; t >= 0; t--) {
+        mult[t] = scale;
+        scale = scale * (P * BigInt(maxComp[t]) + 1n);
+      }
+
+      let maxEdgeCost = 0n;
+      const edgeCosts = new Array(activeEdges.length);
+      for (let i = 0; i < activeEdges.length; i++) {
+        const vec = activeEdges[i].vec;
+        let cost = 0n;
+        for (let t = 0; t < TIERS; t++) {
+          if (vec[t] !== 0) {
+            cost += BigInt(vec[t]) * mult[t];
+          }
+        }
+        edgeCosts[i] = cost;
+        if (cost > maxEdgeCost) maxEdgeCost = cost;
+      }
+
+      const weightBase = maxEdgeCost + 1n;
+      const weightedEdges = new Array(activeEdges.length);
+      const edgeLookup = new Map();
+
+      for (let i = 0; i < activeEdges.length; i++) {
+        const e = activeEdges[i];
+        weightedEdges[i] = [e.u, e.v, weightBase - edgeCosts[i]];
+        edgeLookup.set(`${e.u}:${e.v}`, e);
+      }
+
+      const mate = maxWeightMatching(numVertices, weightedEdges, tick);
+
+      let perfect = true;
+      for (let v = 0; v < numVertices; v++) {
+        if (mate[v] === -1) {
+          perfect = false;
+          break;
+        }
+      }
+      if (!perfect) continue;
+
+      const pairs = [];
+      let pabId = null;
+      let floatGames = 0;
+      let maxScoreGap = 0;
+      let avoidableImbalance = 0;
+      let newTriples = 0;
+      let newSingles = 0;
+      let run4Violations = 0;
+      let sameHalfCount = 0;
+
+      for (let u = 0; u < numVertices; u++) {
+        const v = mate[u];
+        if (v < u) continue;
+
+        const rec = edgeLookup.get(`${u}:${v}`);
+        if (!rec) {
+          throw fault("INTERNAL", "Matched edge missing from lookup.");
+        }
+
+        if (rec.isBye) {
+          pabId = poolPlayers[u].id;
+          avoidableImbalance += rec.vec[1];
+          continue;
+        }
+
+        const wPlayer = poolPlayers[rec.orient.whiteIdx];
+        const bPlayer = poolPlayers[rec.orient.blackIdx];
+        pairs.push({ whiteId: wPlayer.id, blackId: bPlayer.id });
+
+        if (rec.gapUnits > 0) {
+          floatGames++;
+          const gap = Math.abs(wPlayer.score - bPlayer.score);
+          if (gap > maxScoreGap) maxScoreGap = gap;
+        } else if (useS1S2) {
+          const m = bracketSize[u];
+          const half = Math.floor(m / 2);
+          if ((bracketRank[u] < half) === (bracketRank[v] < half)) {
+            sameHalfCount++;
+          }
+        }
+
+        avoidableImbalance += rec.orient.c1;
+        newTriples += rec.orient.immRun3;
+        newSingles += rec.orient.immSingle;
+        if (rec.orient.maxRun >= 4) run4Violations++;
+      }
+
+      return {
+        pairs,
+        pabId,
+        summary: {
+          poolSize: n,
+          usedRun4Fallback: allowRun4,
+          floatGames,
+          maxScoreGap,
+          avoidableImbalance,
+          newTriples,
+          newSingles,
+          sameHalfCount,
+          run4Violations,
+          brackets: bracketInfo
+        }
+      };
+    }
+
+    return null;
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* ROUND 1 PAIRING                                                          */
+  /* ------------------------------------------------------------------------ */
+
+  function solveRound1(players, context, rng) {
+    const sorted = [...players].sort((a, b) => a.tpn - b.tpn);
+    const n = sorted.length;
+    const pairs = [];
+    let pabId = null;
+    const firstWhite = context.initialColor === "W";
+
+    if (context.bakuActive) {
+      // Baku C.04.7 Round 1: pair GA (higher virtual score) and GB separately
+      const scoreGroups = [];
+      for (const p of sorted) {
+        let g = scoreGroups.find(x => x.score === p.score);
+        if (!g) {
+          g = { score: p.score, list: [] };
+          scoreGroups.push(g);
+        }
+        g.list.push(p);
+      }
+      scoreGroups.sort((a, b) => b.score - a.score);
+
+      for (let gi = 0; gi < scoreGroups.length; gi++) {
+        const list = [...scoreGroups[gi].list];
+        if (list.length % 2 !== 0) {
+          const byePlayer = list.pop();
+          pabId = byePlayer.id;
+        }
+        const half = list.length / 2;
+        for (let i = 0; i < half; i++) {
+          const topGetsWhite = i % 2 === 0 ? firstWhite : !firstWhite;
+          const w = topGetsWhite ? list[i] : list[i + half];
+          const b = topGetsWhite ? list[i + half] : list[i];
+          pairs.push({ whiteId: w.id, blackId: b.id });
+        }
+      }
+
+      return {
+        pairs,
+        pabId,
+        phaseNote: "Round 1 — Baku GA/GB top-half vs. bottom-half"
+      };
+    }
+
+    if (n >= 16) {
+      const k = getGroupABSize(n);
+      const groupA = sorted.slice(0, k);
+      const groupB = sorted.slice(k, 2 * k);
+      let groupC = sorted.slice(2 * k);
+
+      if (groupC.length % 2 !== 0) {
+        groupC = scrambleTail(groupC, Math.min(6, groupC.length), rng);
+        pabId = groupC.pop().id;
+      }
+
+      // Group A vs Group B
+      for (let i = 0; i < k; i++) {
+        const aGetsWhite = i % 2 === 0 ? firstWhite : !firstWhite;
+        const w = aGetsWhite ? groupA[i] : groupB[i];
+        const b = aGetsWhite ? groupB[i] : groupA[i];
+        pairs.push({ whiteId: w.id, blackId: b.id });
+      }
+
+      // Group C top half vs bottom half, starting opposite to Group A
+      const cHalf = groupC.length / 2;
+      for (let i = 0; i < cHalf; i++) {
+        const cTopGetsWhite = i % 2 === 0 ? !firstWhite : firstWhite;
+        const w = cTopGetsWhite ? groupC[i] : groupC[i + cHalf];
+        const b = cTopGetsWhite ? groupC[i + cHalf] : groupC[i];
+        pairs.push({ whiteId: w.id, blackId: b.id });
+      }
+
+      return {
+        pairs,
+        pabId,
+        phaseNote: `Round 1 — A/B/C groups (|A|=|B|=${k}, |C|=${n - 2 * k})`
+      };
+    }
+
+    let list = [...sorted];
+    if (list.length % 2 !== 0) {
+      const bottomSize = Math.ceil(list.length / 2);
+      list = scrambleTail(list, Math.min(6, bottomSize), rng);
+      pabId = list.pop().id;
+    }
+
+    const half = list.length / 2;
+    for (let i = 0; i < half; i++) {
+      const topGetsWhite = i % 2 === 0 ? firstWhite : !firstWhite;
+      const w = topGetsWhite ? list[i] : list[i + half];
+      const b = topGetsWhite ? list[i + half] : list[i];
+      pairs.push({ whiteId: w.id, blackId: b.id });
+    }
+
+    return {
+      pairs,
+      pabId,
+      phaseNote: "Round 1 — Top half vs. bottom half"
+    };
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* MAIN SOLVE ENTRY POINT                                                   */
+  /* ------------------------------------------------------------------------ */
+
+  function solve(input, limits = {}, progress = () => {}) {
+    const started = performance.now();
+    const seconds = Number(limits.seconds ?? 30);
+    const deadline = seconds > 0 ? started + seconds * 1000 : Infinity;
+    const rng = typeof limits.rng === "function" ? limits.rng : Math.random;
+
+    let nodes = 0;
+    function tick() {
+      nodes++;
+      if ((nodes & 255) === 0 && performance.now() >= deadline) {
+        throw fault("LIMIT", "Search time limit exceeded.");
+      }
+    }
+
+    const context = {
+      roundNumber: Number(input.roundNumber),
+      totalRounds: Number(input.totalRounds),
+      winPoints: Number(input.winPoints || 1),
+      initialColor: input.initialColor === "B" ? "B" : "W",
+      initialPlayerCount: Number(
+        input.initialPlayerCount || (input.players ? input.players.length : 0)
+      ),
+      bakuActive: Boolean(input.bakuActive),
+      tieBreakSystem: input.tieBreakSystem || "wnt"
+    };
+
+    if (
+      !Number.isInteger(context.roundNumber) ||
+      !Number.isInteger(context.totalRounds) ||
+      context.roundNumber < 1 ||
+      context.roundNumber > context.totalRounds ||
+      !Array.isArray(input.players)
+    ) {
+      throw fault("INPUT", "Invalid Winther Swiss pairing input.");
+    }
+
+    const players = input.players.map(raw => ({
+      id: String(raw.id),
+      tpn: Number(raw.tpn),
+      name: String(raw.name || ""),
+      rating: Number(raw.rating || 0),
+      score: Number(raw.score || 0),
+      tb1: Number(raw.tb1 || 0),
+      tb2: Number(raw.tb2 || 0),
+      tb3: Number(raw.tb3 || 0),
+      opponents: [...(raw.opponents || [])].map(String),
+      playedColors: [...(raw.playedColors || [])],
+      floats: [...(raw.floats || [])],
+      hadPAB: Boolean(raw.hadPAB),
+      hadUnplayedWin: Boolean(raw.hadUnplayedWin),
+      unplayedCount: Number(raw.unplayedCount || 0)
+    }));
+
+    const byId = new Map(players.map(p => [p.id, p]));
+    const remAfter = Math.max(0, context.totalRounds - context.roundNumber);
+
+    let pairs = [];
+    let pabId = null;
+    let trace = [];
+
+    if (players.length === 0) {
+      return {
+        engineVersion: VERSION,
+        pairs: [],
+        pabId: null,
+        trace: [],
+        stats: { nodes, elapsedMs: performance.now() - started }
+      };
+    }
+
+    if (players.length === 1) {
+      if (players[0].hadPAB || players[0].hadUnplayedWin) {
+        throw fault(
+          "NO_LEGAL_COMPLETION",
+          "Only one player remains and they already received a bye."
+        );
+      }
+      return {
+        engineVersion: VERSION,
+        pairs: [],
+        pabId: players[0].id,
+        trace: [{ note: "Single remaining player awarded PAB." }],
+        stats: { nodes, elapsedMs: performance.now() - started }
+      };
+    }
+
+    const allPristine =
+      context.roundNumber === 1 &&
+      players.every(p => p.opponents.length === 0 && p.playedColors.length === 0);
+
+    if (allPristine) {
+      const r1 = solveRound1(players, context, rng);
+      pairs = r1.pairs;
+      pabId = r1.pabId;
+      trace.push({
+        phase: r1.phaseNote,
+        pairCount: pairs.length,
+        pabTpn: pabId ? byId.get(pabId).tpn : null
+      });
+    } else if (
+      context.roundNumber === 2 &&
+      !context.bakuActive &&
+      context.initialPlayerCount >= 16
+    ) {
+      progress({
+        phase: "Solving Round 2 A+B and C pools via Weighted Blossom",
+        nodes,
+        elapsedMs: performance.now() - started
+      });
+
+      const abCutoff = 2 * getGroupABSize(context.initialPlayerCount);
+      const poolAB = shuffleArray(
+        players.filter(p => p.tpn <= abCutoff),
+        rng
+      ).sort((a, b) => b.score - a.score);
+      const poolCRaw = players.filter(p => p.tpn > abCutoff);
+
+      if (poolAB.length % 2 !== 0 && poolAB.length > 0) {
+        poolCRaw.push(poolAB.pop());
+      }
+
+      const poolC = shuffleArray(poolCRaw, rng).sort(
+        (a, b) => b.score - a.score
+      );
+
+      const resAB = solveWeightedPool(
+        poolAB,
+        { remAfter, useS1S2: false },
+        tick
+      );
+      const resC = solveWeightedPool(
+        poolC,
+        { remAfter, useS1S2: false },
+        tick
+      );
+
+      if (resAB !== null && resC !== null) {
+        pairs = [...resAB.pairs, ...resC.pairs];
+        pabId = resAB.pabId || resC.pabId || null;
+        trace.push(
+          { phase: "Round 2 — Pool A+B (Weighted Blossom)", ...resAB.summary },
+          { phase: "Round 2 — Pool C (Weighted Blossom)", ...resC.summary }
+        );
+      } else {
+        const merged = shuffleArray(players, rng).sort(
+          (a, b) => b.score - a.score
+        );
+        const resAll = solveWeightedPool(
+          merged,
+          { remAfter, useS1S2: false },
+          tick
+        );
+        if (!resAll) {
+          throw fault(
+            "NO_LEGAL_COMPLETION",
+            "No rematch-free pairing could be found for Round 2."
+          );
+        }
+        pairs = resAll.pairs;
+        pabId = resAll.pabId;
+        trace.push({
+          phase: "Round 2 — Combined Pool Fallback (Weighted Blossom)",
+          ...resAll.summary
+        });
+      }
+    } else if (context.roundNumber === 2 && !context.bakuActive) {
+      const shuffled = shuffleArray(players, rng).sort(
+        (a, b) => b.score - a.score
+      );
+      const res = solveWeightedPool(
+        shuffled,
+        { remAfter, useS1S2: false },
+        tick
+      );
+      if (!res) {
+        throw fault(
+          "NO_LEGAL_COMPLETION",
+          "No rematch-free pairing could be found for Round 2."
+        );
+      }
+      pairs = res.pairs;
+      pabId = res.pabId;
+      trace.push({
+        phase: "Round 2 — Shuffled Score Groups (Weighted Blossom)",
+        ...res.summary
+      });
+    } else {
+      progress({
+        phase: `Solving Round ${context.roundNumber} via Global Weighted Blossom`,
+        nodes,
+        elapsedMs: performance.now() - started
+      });
+
+      const ranked = [...players].sort(compareRankedPlayers);
+      const res = solveWeightedPool(
+        ranked,
+        { remAfter, useS1S2: true },
+        tick
+      );
+      if (!res) {
+        throw fault(
+          "NO_LEGAL_COMPLETION",
+          `No legal pairing without repeated opponents or double byes exists for Round ${context.roundNumber}.`
+        );
+      }
+      pairs = res.pairs;
+      pabId = res.pabId;
+      trace.push({
+        phase: `Round ${context.roundNumber} — Global Weighted Blossom (Soft S1/S2 + Disruption Rotation)`,
+        tieBreakSystem: context.tieBreakSystem,
+        pabTpn: pabId ? byId.get(pabId).tpn : null,
+        ...res.summary
+      });
+    }
+
+    // Board ordering (preserve A/B then C order in native Round 1 & 2,
+    // sort by standings/score in Round 3+ and Baku rounds)
+    if (context.roundNumber >= 3 || context.bakuActive) {
+      pairs.sort((first, second) => {
+        const fw = byId.get(first.whiteId);
+        const fb = byId.get(first.blackId);
+        const sw = byId.get(second.whiteId);
+        const sb = byId.get(second.blackId);
+
+        const fHigh = compareRankedPlayers(fw, fb) <= 0 ? fw : fb;
+        const sHigh = compareRankedPlayers(sw, sb) <= 0 ? sw : sb;
+
+        return (
+          sHigh.score - fHigh.score ||
+          (sw.score + sb.score) - (fw.score + fb.score) ||
+          compareRankedPlayers(fHigh, sHigh)
+        );
+      });
+    }
+
+    // Final integrity verification
+    const covered = new Set();
+    for (const pair of pairs) {
+      if (
+        !byId.has(pair.whiteId) ||
+        !byId.has(pair.blackId) ||
+        pair.whiteId === pair.blackId ||
+        covered.has(pair.whiteId) ||
+        covered.has(pair.blackId)
+      ) {
+        throw fault("INTERNAL", "Duplicate or invalid player in final pairs.");
+      }
+      const w = byId.get(pair.whiteId);
+      const b = byId.get(pair.blackId);
+      if (w.opponents.includes(b.id) || b.opponents.includes(w.id)) {
+        throw fault("INTERNAL", "Rematch detected in final pairs.");
+      }
+      covered.add(pair.whiteId);
+      covered.add(pair.blackId);
+    }
+
+    if (pabId !== null) {
+      if (!byId.has(pabId) || covered.has(pabId)) {
+        throw fault("INTERNAL", "Invalid or duplicate PAB assignment.");
+      }
+      const pabP = byId.get(pabId);
+      if (pabP.hadPAB || pabP.hadUnplayedWin) {
+        throw fault("INTERNAL", "Ineligible PAB recipient.");
+      }
+      covered.add(pabId);
+    }
+
+    if (covered.size !== players.length) {
+      throw fault("INTERNAL", "Incomplete player coverage.");
+    }
+
+    return {
+      engineVersion: VERSION,
+      pairs,
+      pabId,
+      trace,
+      stats: {
+        nodes,
+        elapsedMs: performance.now() - started
+      }
+    };
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* BUILT-IN REGRESSION TEST SUITE                                           */
+  /* ------------------------------------------------------------------------ */
+
+  function selfTest(progress = () => {}) {
+    const passed = [];
+
+    function check(cond, msg) {
+      if (!cond) throw new Error(msg);
+    }
+
+    function test(name, fn) {
+      progress({ phase: "Test: " + name, nodes: 0, elapsedMs: 0 });
+      fn();
+      passed.push(name);
+    }
+
+    test("Weighted Blossom: non-bipartite nested odd cycles", () => {
+      // 6 vertices forming two triangles connected by bridge (2,3)
+      // Optimal perfect matching must pick (0,1), (2,3), (4,5) = 10+50+10 = 70
+      const edges = [
+        [0, 1, 10n],
+        [1, 2, 40n],
+        [0, 2, 40n],
+        [2, 3, 50n],
+        [3, 4, 40n],
+        [3, 5, 40n],
+        [4, 5, 10n]
+      ];
+      const mate = maxWeightMatching(6, edges);
+      check(mate[0] === 1 && mate[1] === 0, "Expected 0-1");
+      check(mate[2] === 3 && mate[3] === 2, "Expected 2-3");
+      check(mate[4] === 5 && mate[5] === 4, "Expected 4-5");
+    });
+
+    test("Weighted Blossom: minimum-cost perfect matching over K6", () => {
+      // Exact brute-force comparison on 6-vertex complete graph
+      const weights = [
+        [0, 1, 17n], [0, 2, 3n], [0, 3, 29n], [0, 4, 11n], [0, 5, 23n],
+        [1, 2, 19n], [1, 3, 5n], [1, 4, 31n], [1, 5, 7n],
+        [2, 3, 13n], [2, 4, 2n], [2, 5, 27n],
+        [3, 4, 21n], [3, 5, 9n],
+        [4, 5, 15n]
+      ];
+      const wMap = new Map();
+      for (const [u, v, w] of weights) {
+        wMap.set(`${u}:${v}`, w);
+        wMap.set(`${v}:${u}`, w);
+      }
+
+      const mate = maxWeightMatching(6, weights);
+      let got = 0n;
+      for (let u = 0; u < 6; u++) {
+        check(mate[u] !== -1 && mate[mate[u]] === u, "Invalid perfect matching");
+        if (u < mate[u]) got += wMap.get(`${u}:${mate[u]}`);
+      }
+
+      // Brute-force all 15 perfect matchings of K6
+      let best = -1n;
+      const used = new Uint8Array(6);
+      function brute(acc) {
+        let u = -1;
+        for (let i = 0; i < 6; i++) if (!used[i]) { u = i; break; }
+        if (u === -1) {
+          if (acc > best) best = acc;
+          return;
+        }
+        used[u] = 1;
+        for (let v = u + 1; v < 6; v++) {
+          if (used[v]) continue;
+          used[v] = 1;
+          brute(acc + wMap.get(`${u}:${v}`));
+          used[v] = 0;
+        }
+        used[u] = 0;
+      }
+      brute(0n);
+      check(got === best, `Expected optimal weight ${best}, got ${got}`);
+    });
+
+    test("Block-colour DP: prefers 2-block continuation & perfect even balance", () => {
+      const s = getColorStats(["W"]);
+      const eW = evalPlayerColor(s, "W", 6); // 8-round tournament, R2
+      const eB = evalPlayerColor(s, "B", 6);
+      check(eW.balUnits === 0 && eW.tripleUnits === 0 && eW.singleCost === 0,
+        "Expected WW in R2 of 8-round event to achieve 0 penalty");
+      check(eB.singleCost > 0, "Expected WB in R2 of 8-round event to incur single penalty");
+    });
+
+    test("Disruption rotation: rotates unavoidable 1-block away from previously disrupted player", () => {
+      // Round 3 of 7-round tournament (remAfter = 4), 4 players all on 1.0 pt.
+      // Three players prefer B next and one prefers W next -> unavoidable colour skew!
+      // Specifically:
+      // P1: ["W","B"] (diff 0, runLen 1, closedSingles=1 -> D=1; wants B to complete BB)
+      // P2: ["B"]     (after R1 bye -> diff -1, runLen 1, D=0; wants B to complete BB)
+      // Wait: make all 4 players want W except 0 wanting B, with identical DP delta:
+      // Round 4 of 7-round tournament (remAfter = 3):
+      // P1: ["W","B","W"] -> diff +1, last W, runLen 1, D=2 (two closed 1-blocks!)
+      // P2: ["W","W","B"] -> diff +1, last B, runLen 1, D=0 (clean!)
+      // Make 4 players all with diff=+1, last=W, runLen=1 -> all 4 want W (2 must get B = 1-block!)
+      // P1, P2 already have D=2 (played W,B,W); P3, P4 have D=0 (played B,W,W? no, runLen 1 with D=0 is ["W"] after 2 unplayed, or ["B","B","W"] diff -1).
+      // Use ["B","W","W"] vs ["W","B","W"]? Better: Round 5 of 8 (remAfter=3):
+      // Clean player: ["B","B","W"] (diff -1, last W, runLen 1, D=0) -> wants W (evalW=0, evalB=11+10=21? Wait diff=-2).
+      // Actually identical colour state (diff=0, last=W, runLen=1) in Round 6 of 8 (remAfter=2):
+      // Clean: ["W","W","B","B","W"] -> diff +1, last W, runLen 1, D=0!
+      // Disrupted: ["W","B","W","B","W"] -> diff +1, last W, runLen 1, D=4!
+      // Both have IDENTICAL (diff=+1, last=W, runLen=1) -> IDENTICAL evalW and evalB!
+      // All 4 players have (diff=+1, last=W, runLen=1): 2 MUST get White, 2 MUST get Black (disruption)!
+      // Rotation MUST give White to the two disrupted players (P1, P2) and Black to the two clean players (P3, P4)!
+      const input = {
+        roundNumber: 6,
+        totalRounds: 8,
+        winPoints: 1,
+        initialColor: "W",
+        players: [
+          { id: "P1", tpn: 1, score: 3, playedColors: ["W","B","W","B","W"], opponents: [] },
+          { id: "P2", tpn: 2, score: 3, playedColors: ["W","B","W","B","W"], opponents: [] },
+          { id: "P3", tpn: 3, score: 3, playedColors: ["W","W","B","B","W"], opponents: [] },
+          { id: "P4", tpn: 4, score: 3, playedColors: ["W","W","B","B","W"], opponents: [] }
+        ]
+      };
+      const res = solve(input, { seconds: 5 });
+      const whites = new Set(res.pairs.map(p => p.whiteId));
+      check(whites.has("P1") && whites.has("P2"),
+        "Expected previously disrupted P1 & P2 to keep W while clean P3 & P4 absorb the 1-block");
+    });
+
+    test("Soft S1 vs S2: clean Dutch-style slide on balanced tiebreak-ordered bracket", () => {
+      // 6 players on 2.0 pts in Round 5 of 8 (remAfter = 3):
+      // Top half (S1: P1, P2, P3) want W (WW BB? no: BB -> want W);
+      // Bottom half (S2: P4, P5, P6) want B (WW -> want B).
+      const input = {
+        roundNumber: 5,
+        totalRounds: 8,
+        winPoints: 1,
+        initialColor: "W",
+        players: [
+          { id: "P1", tpn: 1, score: 2, tb1: 60, playedColors: ["W","W","B","B"], opponents: [] },
+          { id: "P2", tpn: 2, score: 2, tb1: 50, playedColors: ["W","W","B","B"], opponents: [] },
+          { id: "P3", tpn: 3, score: 2, tb1: 40, playedColors: ["W","W","B","B"], opponents: [] },
+          { id: "P4", tpn: 4, score: 2, tb1: 30, playedColors: ["B","B","W","W"], opponents: [] },
+          { id: "P5", tpn: 5, score: 2, tb1: 20, playedColors: ["B","B","W","W"], opponents: [] },
+          { id: "P6", tpn: 6, score: 2, tb1: 10, playedColors: ["B","B","W","W"], opponents: [] }
+        ]
+      };
+      const res = solve(input, { seconds: 5 });
+      const pairKey = res.pairs
+        .map(p => [p.whiteId, p.blackId].sort().join("-"))
+        .sort()
+        .join(",");
+      check(pairKey === "P1-P4,P2-P5,P3-P6",
+        "Expected exact S1 vs S2 slide P1-P4, P2-P5, P3-P6, got " + pairKey);
+    });
+
+    test("Baku acceleration Round 1 (16 players: GA 1-8 and GB 9-16)", () => {
+      const players = Array.from({ length: 16 }, (_, i) => ({
+        id: "B" + (i + 1),
+        tpn: i + 1,
+        rating: 2500 - i * 20,
+        score: i < 8 ? 1 : 0,
+        opponents: [],
+        playedColors: [],
+        floats: []
+      }));
+      const res = solve({
+        roundNumber: 1,
+        totalRounds: 8,
+        winPoints: 1,
+        initialColor: "W",
+        bakuActive: true,
+        players
+      }, { seconds: 5 });
+      check(res.pairs.length === 8, "Expected 8 boards");
+      check(res.pairs[0].whiteId === "B1" && res.pairs[0].blackId === "B5",
+        "Expected B1 vs B5 on board 1");
+      check(res.pairs[4].whiteId === "B9" && res.pairs[4].blackId === "B13",
+        "Expected B9 vs B13 on board 5");
+    });
+
+    test("Odd player scalability: 61 and 101 players across 5 rounds (zero stalls)", () => {
+      for (const count of [61, 101]) {
+        // Deterministic PRNG for reproducible testing
+        let seed = count * 12345;
+        const rng = () => {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+
+        const players = Array.from({ length: count }, (_, i) => ({
+          id: "P" + (i + 1),
+          tpn: i + 1,
+          rating: 2600 - i * 8,
+          score: 0,
+          tb1: 0,
+          tb2: 0,
+          tb3: 0,
+          opponents: [],
+          playedColors: [],
+          floats: [],
+          hadPAB: false,
+          hadUnplayedWin: false,
+          unplayedCount: 0
+        }));
+        const byId = new Map(players.map(p => [p.id, p]));
+
+        for (let r = 1; r <= 5; r++) {
+          const res = solve({
+            roundNumber: r,
+            totalRounds: 7,
+            winPoints: 1,
+            initialColor: "W",
+            initialPlayerCount: count,
+            players
+          }, { seconds: 5, rng });
+
+          check(res.pairs.length === (count - 1) / 2, `Expected ${(count - 1) / 2} boards`);
+          check(res.pabId !== null, "Expected PAB for odd player count");
+
+          for (const pair of res.pairs) {
+            const w = byId.get(pair.whiteId);
+            const b = byId.get(pair.blackId);
+            w.floats.push(w.score > b.score ? "D" : w.score < b.score ? "U" : "-");
+            b.floats.push(b.score > w.score ? "D" : b.score < w.score ? "U" : "-");
+            const roll = rng();
+            const sw = roll < 0.45 ? 1 : roll < 0.7 ? 0.5 : 0;
+            w.score += sw;
+            b.score += 1 - sw;
+            w.opponents.push(b.id);
+            b.opponents.push(w.id);
+            w.playedColors.push("W");
+            b.playedColors.push("B");
+          }
+
+          const byeP = byId.get(res.pabId);
+          byeP.score += 1;
+          byeP.hadPAB = true;
+          byeP.unplayedCount++;
+          byeP.floats.push("-");
+        }
+      }
+    });
+
+    test("Full 8-round 60-player tournament: perfect CB = 0 for all players", () => {
+      let seed = 20261202;
+      const rng = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+
+      const players = Array.from({ length: 60 }, (_, i) => ({
+        id: "P" + (i + 1),
+        tpn: i + 1,
+        rating: 2400 - i * 12,
+        score: 0,
+        tb1: 0,
+        tb2: 0,
+        tb3: 0,
+        opponents: [],
+        playedColors: [],
+        floats: [],
+        hadPAB: false,
+        hadUnplayedWin: false,
+        unplayedCount: 0
+      }));
+      const byId = new Map(players.map(p => [p.id, p]));
+
+      for (let r = 1; r <= 8; r++) {
+        const res = solve({
+          roundNumber: r,
+          totalRounds: 8,
+          winPoints: 1,
+          initialColor: "W",
+          initialPlayerCount: 60,
+          players
+        }, { seconds: 5, rng });
+
+        check(res.pairs.length === 30, "Expected 30 boards");
+
+        for (const pair of res.pairs) {
+          const w = byId.get(pair.whiteId);
+          const b = byId.get(pair.blackId);
+          w.floats.push(w.score > b.score ? "D" : w.score < b.score ? "U" : "-");
+          b.floats.push(b.score > w.score ? "D" : b.score < w.score ? "U" : "-");
+          const roll = rng();
+          const sw = roll < 0.42 ? 1 : roll < 0.72 ? 0.5 : 0;
+          w.score += sw;
+          b.score += 1 - sw;
+          w.opponents.push(b.id);
+          b.opponents.push(w.id);
+          w.playedColors.push("W");
+          b.playedColors.push("B");
+        }
+      }
+
+      for (const p of players) {
+        const st = getColorStats(p.playedColors);
+        check(st.diff === 0, `Expected CB = 0 for ${p.id}, got ${st.diff} (${p.playedColors.join("")})`);
+        check(st.closedFourPlus === 0 && st.runLen < 4,
+          `Unexpected 4+ colour run for ${p.id}: ${p.playedColors.join("")}`);
+      }
+    });
+
+    return { passed: passed.length, tests: passed };
+  }
+
+  return {
+    VERSION,
+    solve,
+    selfTest,
+    getColorStats,
+    maxWeightMatching
+  };
+}
+
 
 /* ========================================================================== */
 /* 1. FIDE DUTCH PAIRING CORE (verbatim from fide-dutch.txt)                  */
@@ -6845,6 +8713,7 @@ async function simulateAllSystems() {
   progressBox.style.display = "block";
   progressBox.textContent = "Initializing engines...";
 
+  const wintherSwiss = WintherSwissCore();
   const dutch = Dutch2026Core();
   const dubov = Dubov2026Core();
   const burstein = Burstein2026Core(dutch);
@@ -6875,6 +8744,25 @@ async function simulateAllSystems() {
   }
 
   const systems = [
+    {
+      name: "Winther Swiss",
+      solve: input => {
+        computeFinalTiebreaks(input.players);
+        return wintherSwiss.solve({
+          ...input,
+          initialPlayerCount: basePlayers.length,
+          bakuActive: false,
+          tieBreakSystem: "fide",
+          players: input.players.map(p => ({
+            ...p,
+            tb1: p.bh1 || 0,
+            tb2: p.sb || 0,
+            tb3: p.bh || 0,
+            unplayedCount: (input.roundNumber - 1) - p.playedColors.length
+          }))
+        }, { seconds: 15 });
+      }
+    },
     {
       name: "FIDE Dutch (2026)",
       solve: input => dutch.solve(input, { seconds: 15 })
