@@ -164,21 +164,22 @@
   correspondingly earned an opportunity to recover against slightly weaker opposition.<br>
   <br>
   If one compares the number of floats in a tournament with 60 participants and 9 rounds, the question arises whether
-  the reduction from approximately 83 floats (in normal Swiss pairing) to approximately 70 floats actually leads to any
-  measurable improvement in tournament results. The Dutch system sacrifices pairing freedom to eliminate about 13
+  the reduction from approximately 85 floats (in normal Swiss pairing) to approximately 67 floats actually leads to any
+  measurable improvement in tournament results. The Dutch system sacrifices pairing freedom to eliminate about 18
   floats. What measurable benefit is achieved by eliminating these floats? This mindset may, for instance, have emerged
   from recurring complaints such as, &ldquo;I was floated up three times.&rdquo; However, such objections do not prove
   that repeated floats are inherently unfair, especially towards the end of the tournament when score brackets become
   smaller.<br>
   <br>
   To demonstrate this concept, I have developed <a href="../bcswiss.htm" title=
-  "Tournament handler for Winther Block-Colour Swiss">Winther Block-Colour Swiss</a>, a Swiss pairing system that
-  reverses the conventional colour preferences. The algorithm assigns colours in blocks of two games whenever possible.
-  When this is not possible, blocks of three games are used, and only as a last resort is a single colour assigned. The
-  Winther Block-Colour Swiss is the first Swiss pairing system to achieve perfect colour balance in tournaments with an
-  even number of rounds. For the first time in chess history, six-, eight-, and ten-round tournaments can be conducted
-  such that every player receives exactly the same number of White and Black games. In tournaments with an odd number
-  of rounds, colour imbalance is limited to &plusmn;1 for each player.<br>
+  "Tournament handler for Block-Colour Swiss">Block-Colour Swiss</a> and <a href="../wintherswiss.htm" title=
+  "Tournament handler for Winther Swiss">Winther Swiss</a>, Swiss pairing systems that reverse the conventional colour
+  preferences. The algorithm assigns colours in blocks of two games whenever possible. When this is not possible, a
+  single colour is used, and only as a last resort a block of three games is assigned. These are the first Swiss
+  pairing systems to achieve achieve perfect colour balance in tournaments with an even number of rounds. For the first
+  time in chess history, six-, eight-, and ten-round tournaments can be conducted such that every player receives
+  exactly the same number of White and Black games. In tournaments with an odd number of rounds, colour imbalance is
+  limited to &plusmn;1 for each player.<br>
   <br>
   <span class="bigger">Conclusion</span><br>
   <br>
@@ -215,7 +216,7 @@
   <br>
   The following statistics were generated using my program <a href="../pairing-system-evaluator.htm" title=
   "A pairing system evaluator program for Dutch, Dubov, Burstein, Lim, and standard Swiss">Pairing System
-  Evaluator</a>, which simultaneously simulates tournaments using five different pairing algorithms.<br>
+  Evaluator</a>, which simultaneously simulates tournaments using six different pairing algorithms.<br>
   &nbsp;</p>
   <div class="container">
     <h1>Pairing Engine Simulation Statistics</h1>
@@ -277,13 +278,13 @@
         </tr>
         <tr>
           <td><strong>Club Swiss</strong></td>
-          <td>1.621</td>
-          <td>41.6</td>
-          <td>41.6</td>
-          <td>83.2</td>
-          <td>141.2</td>
+          <td>1.618</td>
+          <td>42.3</td>
+          <td>42.3</td>
+          <td>84.6</td>
+          <td>142.2</td>
           <td>0.0</td>
-          <td>0.5 / 60 (0.8%)</td>
+          <td>1.0 / 60 (1.7%)</td>
         </tr>
       </tbody>
     </table>
@@ -773,103 +774,103 @@
       <tbody class="mono">
         <tr>
           <td>1</td>
-          <td>1.483</td>
-          <td>33</td>
-          <td>33</td>
-          <td>66</td>
-          <td>144</td>
+          <td>1.683</td>
+          <td>48</td>
+          <td>48</td>
+          <td>96</td>
+          <td>136</td>
           <td>0</td>
-          <td>0 / 60</td>
+          <td>2 / 60</td>
         </tr>
         <tr>
           <td>2</td>
-          <td>1.808</td>
-          <td>36</td>
-          <td>36</td>
-          <td>72</td>
-          <td>130</td>
-          <td>0</td>
-          <td>1 / 60</td>
-        </tr>
-        <tr>
-          <td>3</td>
-          <td>1.683</td>
-          <td>33</td>
-          <td>33</td>
-          <td>66</td>
-          <td>152</td>
-          <td>0</td>
-          <td>0 / 60</td>
-        </tr>
-        <tr>
-          <td>4</td>
-          <td>1.525</td>
-          <td>50</td>
-          <td>50</td>
-          <td>100</td>
+          <td>1.558</td>
+          <td>44</td>
+          <td>44</td>
+          <td>88</td>
           <td>146</td>
           <td>0</td>
           <td>1 / 60</td>
         </tr>
         <tr>
+          <td>3</td>
+          <td>1.542</td>
+          <td>45</td>
+          <td>45</td>
+          <td>90</td>
+          <td>146</td>
+          <td>0</td>
+          <td>1 / 60</td>
+        </tr>
+        <tr>
+          <td>4</td>
+          <td>1.533</td>
+          <td>44</td>
+          <td>44</td>
+          <td>88</td>
+          <td>142</td>
+          <td>0</td>
+          <td>1 / 60</td>
+        </tr>
+        <tr>
           <td>5</td>
-          <td>1.600</td>
-          <td>35</td>
-          <td>35</td>
-          <td>70</td>
-          <td>128</td>
+          <td>1.717</td>
+          <td>43</td>
+          <td>43</td>
+          <td>86</td>
+          <td>140</td>
           <td>0</td>
           <td>0 / 60</td>
         </tr>
         <tr>
           <td>6</td>
-          <td>1.558</td>
-          <td>36</td>
-          <td>36</td>
-          <td>72</td>
+          <td>1.700</td>
+          <td>38</td>
+          <td>38</td>
+          <td>76</td>
           <td>140</td>
           <td>0</td>
-          <td>1 / 60</td>
+          <td>0 / 60</td>
         </tr>
         <tr>
           <td>7</td>
-          <td>1.608</td>
-          <td>50</td>
-          <td>50</td>
-          <td>100</td>
-          <td>150</td>
+          <td>1.567</td>
+          <td>38</td>
+          <td>38</td>
+          <td>76</td>
+          <td>152</td>
           <td>0</td>
           <td>2 / 60</td>
         </tr>
         <tr>
           <td>8</td>
-          <td>1.725</td>
-          <td>48</td>
-          <td>48</td>
-          <td>96</td>
-          <td>142</td>
+          <td>1.625</td>
+          <td>39</td>
+          <td>39</td>
+          <td>78</td>
+          <td>140</td>
           <td>0</td>
           <td>0 / 60</td>
         </tr>
         <tr>
           <td>9</td>
-          <td>1.517</td>
-          <td>50</td>
-          <td>50</td>
-          <td>100</td>
+          <td>1.692</td>
+          <td>39</td>
+          <td>39</td>
+          <td>78</td>
           <td>142</td>
           <td>0</td>
           <td>0 / 60</td>
         </tr>
         <tr>
           <td>10</td>
-          <td>1.700</td>
+          <td>1.558</td>
           <td>45</td>
           <td>45</td>
           <td>90</td>
           <td>138</td>
           <td>0</td>
-          <td>0 / 60</td>
+          <td>3 / 60</td>
         </tr>
       </tbody>
     </table>

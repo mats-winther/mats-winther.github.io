@@ -163,8 +163,8 @@
   motsvarande sätt förtjänat en möjlighet att återhämta sig mot något svagare motstånd.<br>
   <br>
   Om man jämför antalet flyttningar i en turnering med 60 deltagare och 9 ronder uppstår frågan om minskningen från
-  cirka 83 flyttningar (i normal schweizerlottning) till cirka 70 flyttningar verkligen leder till någon mätbar
-  förbättring av turneringsresultatet. Dutch-systemet offrar lottningsfrihet för att eliminera ungefär 13 flyttningar.
+  cirka 85 flyttningar (i normal schweizerlottning) till cirka 67 flyttningar verkligen leder till någon mätbar
+  förbättring av turneringsresultatet. Dutch-systemet offrar lottningsfrihet för att eliminera ungefär 18 flyttningar.
   Vilken mätbar nytta uppnås genom att eliminera dessa flyttningar? Detta synsätt kan exempelvis ha vuxit fram ur
   återkommande klagomål av typen: &ldquo;Jag blev uppflyttad tre gånger&rdquo;. Men sådana invändningar visar inte att
   upprepade flyttningar i sig är orättvisa, särskilt inte mot slutet av turneringen när poänggrupperna blir mindre.<br>
@@ -183,13 +183,14 @@
   uppnå starkare lottningar totalt sett.<br>
   <br>
   För att demonstrera denna idé har jag utvecklat <a href="../fbschweizer.htm" title=
-  "Turneringshanterare för Winthers färgblockschweizer">Winthers färgblockschweizer</a>, ett schweizersystem som
-  tillämpar motsatta färgpreferenser jämfört med traditionella schweizersystem. Algoritmen tilldelar i första hand
-  färger i tvåpartiblock. Om detta inte är möjligt används trepartiblock, och endast i undantagsfall tilldelas en
-  enskild färg. Winthers färgblockschweizer är det första schweizersystem som åstadkommer perfekt färgbalans i
-  turneringar med ett jämnt antal ronder. För första gången i schackets historia kan sex-, åtta- och
-  tiorondersturneringar arrangeras så att varje spelare erhåller exakt lika många vita som svarta partier. I
-  turneringar med ett udda antal ronder begränsas färgobalansen till &plusmn;1 för varje spelare.<br>
+  "Turneringshanterare för Winthers färgblockschweizer">Färgblockschweizer</a> och <a href="../wintherschweizer.htm"
+  title="Turneringshanterare för Winther-Schweizer">Winther-Schweizer</a>, schweizersystem som tillämpar motsatta
+  färgpreferenser jämfört med traditionella schweizersystem. Algoritmen tilldelar i första hand färger i tvåpartiblock.
+  Om detta inte är möjligt tilldelas en enskild färg, och endast i undantagsfall används trepartiblock. Dessa är de
+  första schweizersystemen som åstadkommer perfekt färgbalans i turneringar med ett jämnt antal ronder. För första
+  gången i schackets historia kan sex-, åtta- och tiorondersturneringar arrangeras så att varje spelare erhåller exakt
+  lika många vita som svarta partier. I turneringar med ett udda antal ronder begränsas färgobalansen till &plusmn;1
+  för varje spelare.<br>
   <br>
   <span class="bigger">Slutsats</span><br>
   <br>
@@ -227,7 +228,7 @@
   <br>
   Följande statistik genererades med mitt program <a href="../pairing-system-evaluator.htm" title=
   "Ett program för utvärdering av lottningssystem för Dutch, Dubov, Burstein, Lim och standardschweizer">Pairing System
-  Evaluator</a>, som samtidigt simulerar turneringar med fem olika lottningsalgoritmer.<br>
+  Evaluator</a>, som samtidigt simulerar turneringar med sex olika lottningsalgoritmer.<br>
   &nbsp;</p>
   <div class="container">
     <h1>Pairing Engine Simulation Statistics</h1>
@@ -289,13 +290,13 @@
         </tr>
         <tr>
           <td><strong>Club Swiss</strong></td>
-          <td>1.621</td>
-          <td>41.6</td>
-          <td>41.6</td>
-          <td>83.2</td>
-          <td>141.2</td>
+          <td>1.618</td>
+          <td>42.3</td>
+          <td>42.3</td>
+          <td>84.6</td>
+          <td>142.2</td>
           <td>0.0</td>
-          <td>0.5 / 60 (0.8%)</td>
+          <td>1.0 / 60 (1.7%)</td>
         </tr>
       </tbody>
     </table>
@@ -785,103 +786,103 @@
       <tbody class="mono">
         <tr>
           <td>1</td>
-          <td>1.483</td>
-          <td>33</td>
-          <td>33</td>
-          <td>66</td>
-          <td>144</td>
+          <td>1.683</td>
+          <td>48</td>
+          <td>48</td>
+          <td>96</td>
+          <td>136</td>
           <td>0</td>
-          <td>0 / 60</td>
+          <td>2 / 60</td>
         </tr>
         <tr>
           <td>2</td>
-          <td>1.808</td>
-          <td>36</td>
-          <td>36</td>
-          <td>72</td>
-          <td>130</td>
-          <td>0</td>
-          <td>1 / 60</td>
-        </tr>
-        <tr>
-          <td>3</td>
-          <td>1.683</td>
-          <td>33</td>
-          <td>33</td>
-          <td>66</td>
-          <td>152</td>
-          <td>0</td>
-          <td>0 / 60</td>
-        </tr>
-        <tr>
-          <td>4</td>
-          <td>1.525</td>
-          <td>50</td>
-          <td>50</td>
-          <td>100</td>
+          <td>1.558</td>
+          <td>44</td>
+          <td>44</td>
+          <td>88</td>
           <td>146</td>
           <td>0</td>
           <td>1 / 60</td>
         </tr>
         <tr>
+          <td>3</td>
+          <td>1.542</td>
+          <td>45</td>
+          <td>45</td>
+          <td>90</td>
+          <td>146</td>
+          <td>0</td>
+          <td>1 / 60</td>
+        </tr>
+        <tr>
+          <td>4</td>
+          <td>1.533</td>
+          <td>44</td>
+          <td>44</td>
+          <td>88</td>
+          <td>142</td>
+          <td>0</td>
+          <td>1 / 60</td>
+        </tr>
+        <tr>
           <td>5</td>
-          <td>1.600</td>
-          <td>35</td>
-          <td>35</td>
-          <td>70</td>
-          <td>128</td>
+          <td>1.717</td>
+          <td>43</td>
+          <td>43</td>
+          <td>86</td>
+          <td>140</td>
           <td>0</td>
           <td>0 / 60</td>
         </tr>
         <tr>
           <td>6</td>
-          <td>1.558</td>
-          <td>36</td>
-          <td>36</td>
-          <td>72</td>
+          <td>1.700</td>
+          <td>38</td>
+          <td>38</td>
+          <td>76</td>
           <td>140</td>
           <td>0</td>
-          <td>1 / 60</td>
+          <td>0 / 60</td>
         </tr>
         <tr>
           <td>7</td>
-          <td>1.608</td>
-          <td>50</td>
-          <td>50</td>
-          <td>100</td>
-          <td>150</td>
+          <td>1.567</td>
+          <td>38</td>
+          <td>38</td>
+          <td>76</td>
+          <td>152</td>
           <td>0</td>
           <td>2 / 60</td>
         </tr>
         <tr>
           <td>8</td>
-          <td>1.725</td>
-          <td>48</td>
-          <td>48</td>
-          <td>96</td>
-          <td>142</td>
+          <td>1.625</td>
+          <td>39</td>
+          <td>39</td>
+          <td>78</td>
+          <td>140</td>
           <td>0</td>
           <td>0 / 60</td>
         </tr>
         <tr>
           <td>9</td>
-          <td>1.517</td>
-          <td>50</td>
-          <td>50</td>
-          <td>100</td>
+          <td>1.692</td>
+          <td>39</td>
+          <td>39</td>
+          <td>78</td>
           <td>142</td>
           <td>0</td>
           <td>0 / 60</td>
         </tr>
         <tr>
           <td>10</td>
-          <td>1.700</td>
+          <td>1.558</td>
           <td>45</td>
           <td>45</td>
           <td>90</td>
           <td>138</td>
           <td>0</td>
-          <td>0 / 60</td>
+          <td>3 / 60</td>
         </tr>
       </tbody>
     </table>
