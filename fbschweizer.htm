@@ -22,7 +22,7 @@
   }
   * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
   body { background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
-  .container { max-width: 900px; margin: 0 auto; background: var(--card); padding: 24px; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+  .container { max-width: 920px; margin: 0 auto; background: var(--card); padding: 24px; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
   h1 { margin-top: 0; color: var(--primary); font-size: 26px; border-bottom: 2px solid var(--border); padding-bottom: 10px; }
   h2 { font-size: 20px; margin-top: 20px; color: var(--primary); }
   .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
@@ -62,6 +62,7 @@
   button.secondary:hover { background: #475569; }
   button.danger { background: #dc2626; }
   button.danger:hover { background: #b91c1c; }
+  button.small { padding: 4px 8px; font-size: 12px; }
   table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 14px; }
   th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
   th { background: #f1f5f9; font-weight: 600; }
@@ -182,8 +183,9 @@
       <button type="button" onclick="document.getElementById('json-file-input').click()">📂 Ladda turnering (JSON)</button>
       <button type="button" class="secondary" onclick="load60ClubPlayers()">🧑‍🧒‍🧒 60 klubbspelare</button>
       <button type="button" class="secondary" onclick="clearPlayerList()">🗑️ Rensa</button>
-      <button type="button" class="secondary" onclick="simulateTournament()">🎲 Simulera turnering</button>
+      <button type="button" id="setup-unplayed-btn" class="secondary" onclick="openUnplayedModal()">⏸️ Registrera spelfri rond</button>
       <button type="button" onclick="startTournament()">▶️ Starta turnering</button>
+      <button type="button" class="secondary" onclick="simulateTournament()">🎲 Simulera turnering</button>
     </div>
   </div>
 
@@ -196,6 +198,7 @@
       <button type="button" class="secondary" onclick="printPairings()">🖨️ Skriv ut lottning</button>
       <button type="button" class="secondary" onclick="saveTournament()">💾 Spara turnering</button>
       <button type="button" class="secondary" onclick="openStandingsModal()">📋 Aktuell ställning</button>
+      <button type="button" id="round-unplayed-btn" class="secondary" onclick="openUnplayedModal()">⏸️ Registrera spelfri rond</button>
       <button type="button" class="danger" onclick="openWithdrawModal()">🏳️ Avanmäl spelare</button>
     </div>
 
@@ -298,6 +301,31 @@
   </div>
 </div>
 
+<!-- Modal: Register Unplayed Round -->
+<div id="unplayed-modal" class="modal-overlay" onclick="if(event.target === this) closeUnplayedModal()">
+  <div class="modal-box" style="max-width: 600px;">
+    <button class="close-btn" onclick="closeUnplayedModal()">&times;</button>
+    <h2>Registrera spelfri rond</h2>
+    <p id="unplayed-modal-desc"></p>
+    <div style="margin-bottom: 12px;">
+      <label for="unplayed-player-select">Spelare</label>
+      <select id="unplayed-player-select"></select>
+    </div>
+    <div style="margin-bottom: 14px;">
+      <label>Tilldelade poäng</label>
+      <div class="radio-group" style="flex-direction: row; gap: 18px;">
+        <div class="radio-item"><input type="radio" name="unplayed-points" value="0.5" checked> ½ poäng (0.5)</div>
+        <div class="radio-item"><input type="radio" name="unplayed-points" value="0"> 0 poäng (0)</div>
+      </div>
+    </div>
+    <div class="btn-bar" style="margin-bottom: 14px;">
+      <button type="button" onclick="confirmUnplayedRound()">Registrera</button>
+      <button type="button" class="secondary" onclick="closeUnplayedModal()">Stäng</button>
+    </div>
+    <div id="unplayed-list-container"></div>
+  </div>
+</div>
+
 <!-- Modal: WNT Information -->
 <div id="wnt-modal" class="modal-overlay" onclick="if(event.target === this) closeWntModal()">
   <div class="modal-box" style="max-width: 585px;">
@@ -335,7 +363,12 @@ function scrambleTail(arr, count) {
 }
 
 function generateRound1() {
-  const activePlayers = state.players.filter(p => !p.withdrawn);
+  const unplayedPlayers = state.players.filter(
+    p => !p.withdrawn && (p.nextRoundUnplayed === 0.5 || p.nextRoundUnplayed === 0)
+  );
+  const activePlayers = state.players.filter(
+    p => !p.withdrawn && p.nextRoundUnplayed !== 0.5 && p.nextRoundUnplayed !== 0
+  );
   const pairings = [];
   let board = 1;
 
@@ -402,6 +435,18 @@ function generateRound1() {
     }
   }
 
+  for (const u of unplayedPlayers) {
+    pairings.push({
+      board: board++,
+      white: u,
+      black: null,
+      unplayed: true,
+      unplayedPoints: u.nextRoundUnplayed,
+      result: u.nextRoundUnplayed === 0.5 ? '½-0 (Spelfri)' : '0-0 (Spelfri)'
+    });
+    u.nextRoundUnplayed = null;
+  }
+
   state.rounds.push({ roundNum: 1, pairings });
 }
 
@@ -456,6 +501,9 @@ let state = {
   players: [],
   rounds: []
 };
+
+// Pending unplayed rounds registered on the Settings page (keyed by player name -> 0.5 | 0)
+let pendingRound1Unplayed = new Map();
 
 let defaultDocTitle = document.title;
 let customPrintTitle = '';
@@ -548,6 +596,10 @@ function loadTournamentObject(loaded) {
       p.buchholz = p.buchholz || 0;
       p.sonneborn = p.sonneborn || 0;
       p.withdrawn = !!p.withdrawn;
+      p.nextRoundUnplayed =
+        (p.nextRoundUnplayed === 0.5 || p.nextRoundUnplayed === 0)
+          ? p.nextRoundUnplayed
+          : null;
     });
 
     if (!loaded.tieBreakSystem) loaded.tieBreakSystem = 'wnt';
@@ -730,17 +782,25 @@ function load60ClubPlayers() {
     "Ung, Peter;;Västerås SK;1590"
   ];
   document.getElementById('player-input').value = sample.join('\n');
+  pendingRound1Unplayed.clear();
+  updateUnplayedButtonLabels();
 }
 
 function clearPlayerList() {
   document.getElementById('player-input').value = '';
+  pendingRound1Unplayed.clear();
+  updateUnplayedButtonLabels();
 }
 
 document.getElementById('txt-file-input').addEventListener('change', function(e) {
   const file = e.target.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = ev => { document.getElementById('player-input').value = ev.target.result; };
+  reader.onload = ev => {
+    document.getElementById('player-input').value = ev.target.result;
+    pendingRound1Unplayed.clear();
+    updateUnplayedButtonLabels();
+  };
   reader.readAsText(file);
   e.target.value = '';
 });
@@ -940,8 +1000,212 @@ function parsePlayers() {
   wnt: 0,
   opponents: [],
   history: [],
-  withdrawn: false
+  withdrawn: false,
+  nextRoundUnplayed: null
  }));
+}
+
+// ============================================================================
+// REGISTER UNPLAYED ROUND (SETTINGS PAGE & ROUND PAGES)
+// ============================================================================
+
+function isSetupVisible() {
+  return document.getElementById('setup-section').style.display !== 'none';
+}
+
+function updateUnplayedButtonLabels() {
+  const setupBtn = document.getElementById('setup-unplayed-btn');
+  if (setupBtn) {
+    const count = pendingRound1Unplayed.size;
+    setupBtn.textContent = count > 0
+      ? `⏸️ Registrera spelfri rond (${count})`
+      : '⏸️ Registrera spelfri rond';
+  }
+
+  const roundBtn = document.getElementById('round-unplayed-btn');
+  if (roundBtn) {
+    if (state.currentRound >= state.totalRounds) {
+      roundBtn.style.display = 'none';
+    } else {
+      roundBtn.style.display = '';
+      const count = state.players.filter(
+        p => !p.withdrawn && (p.nextRoundUnplayed === 0.5 || p.nextRoundUnplayed === 0)
+      ).length;
+      roundBtn.textContent = count > 0
+        ? `⏸️ Registrera spelfri rond (${count})`
+        : '⏸️ Registrera spelfri rond';
+    }
+  }
+}
+
+function renderUnplayedModalContent() {
+  const inSetup = isSetupVisible();
+  const desc = document.getElementById('unplayed-modal-desc');
+  const sel = document.getElementById('unplayed-player-select');
+  const listContainer = document.getElementById('unplayed-list-container');
+
+  sel.innerHTML = '';
+
+  if (inSetup) {
+    const parsed = parsePlayers();
+    desc.textContent = 'Välj en spelare från deltagarlistan som ska få en spelfri rond (0.5 eller 0 poäng) i rond 1. Spelaren lottas inte i rond 1.';
+
+    // Remove stale pending entries if the player was removed from the textarea
+    const validNames = new Set(parsed.map(p => p.name));
+    for (const key of Array.from(pendingRound1Unplayed.keys())) {
+      if (!validNames.has(key)) pendingRound1Unplayed.delete(key);
+    }
+
+    parsed.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.name;
+      const titleStr = p.title ? ` (${p.title})` : '';
+      const ratingStr = Number.isFinite(p.rating) ? `, Rating ${p.rating}` : '';
+      const existing = pendingRound1Unplayed.has(p.name)
+        ? ` [Spelfri: ${pendingRound1Unplayed.get(p.name)}]`
+        : '';
+      opt.textContent = `${p.name}${titleStr} (Seed #${p.seed}${ratingStr})${existing}`;
+      sel.appendChild(opt);
+    });
+
+    const registered = parsed.filter(p => pendingRound1Unplayed.has(p.name));
+    if (registered.length === 0) {
+      listContainer.innerHTML = '<p class="small-note">Inga spelfria ronder registrerade för rond 1.</p>';
+    } else {
+      listContainer.innerHTML = `
+        <h3 style="margin: 8px 0 4px; font-size: 14px; color: var(--primary);">Registrerade för rond 1 (spelfri)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Spelare</th>
+              <th style="width:90px;">Poäng</th>
+              <th style="width:90px;">Åtgärd</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${registered.map(p => {
+              const pts = pendingRound1Unplayed.get(p.name);
+              return `
+                <tr>
+                  <td>${escapeHtml(p.name)}</td>
+                  <td>${pts === 0.5 ? '½ (0.5)' : '0'}</td>
+                  <td><button type="button" class="small danger" onclick="removeUnplayedEntry(${JSON.stringify(p.name)})">Ta bort</button></td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+  } else {
+    const nextRd = state.currentRound + 1;
+    desc.textContent = `Välj en spelare som ska få en spelfri rond (0.5 eller 0 poäng) i rond ${nextRd}. Spelaren lottas inte i rond ${nextRd}.`;
+
+    const active = state.players.filter(p => !p.withdrawn);
+    active.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      const titleStr = p.title ? ` (${p.title})` : '';
+      const ratingStr = Number.isFinite(p.rating) ? `, Rating ${p.rating}` : '';
+      const existing = (p.nextRoundUnplayed === 0.5 || p.nextRoundUnplayed === 0)
+        ? ` [Spelfri: ${p.nextRoundUnplayed}]`
+        : '';
+      opt.textContent = `${p.name}${titleStr} (Seed #${p.seed}${ratingStr})${existing}`;
+      sel.appendChild(opt);
+    });
+
+    const registered = active.filter(
+      p => p.nextRoundUnplayed === 0.5 || p.nextRoundUnplayed === 0
+    );
+    if (registered.length === 0) {
+      listContainer.innerHTML = `<p class="small-note">Inga spelfria ronder registrerade för rond ${nextRd}.</p>`;
+    } else {
+      listContainer.innerHTML = `
+        <h3 style="margin: 8px 0 4px; font-size: 14px; color: var(--primary);">Registrerade för rond ${nextRd} (spelfri)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Spelare</th>
+              <th style="width:90px;">Poäng</th>
+              <th style="width:90px;">Åtgärd</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${registered.map(p => `
+              <tr>
+                <td>${escapeHtml(p.name)} (Seed #${p.seed})</td>
+                <td>${p.nextRoundUnplayed === 0.5 ? '½ (0.5)' : '0'}</td>
+                <td><button type="button" class="small danger" onclick="removeUnplayedEntry(${p.id})">Ta bort</button></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+  }
+
+  updateUnplayedButtonLabels();
+}
+
+function openUnplayedModal() {
+  if (isSetupVisible()) {
+    const parsed = parsePlayers();
+    if (parsed.length === 0) {
+      alert('Ange spelare i deltagarlistan först.');
+      return;
+    }
+  } else {
+    if (state.currentRound >= state.totalRounds) {
+      alert('Detta är sista ronden; det finns ingen nästa rond.');
+      return;
+    }
+    const active = state.players.filter(p => !p.withdrawn);
+    if (active.length === 0) {
+      alert('Det finns inga aktiva spelare.');
+      return;
+    }
+  }
+
+  renderUnplayedModalContent();
+  document.getElementById('unplayed-modal').style.display = 'flex';
+}
+
+function closeUnplayedModal() {
+  document.getElementById('unplayed-modal').style.display = 'none';
+}
+
+function confirmUnplayedRound() {
+  const sel = document.getElementById('unplayed-player-select');
+  const ptsRadio = document.querySelector('input[name="unplayed-points"]:checked');
+  const pts = ptsRadio ? Number(ptsRadio.value) : 0;
+
+  if (isSetupVisible()) {
+    const name = sel.value;
+    if (!name) return;
+    pendingRound1Unplayed.set(name, pts);
+  } else {
+    const pid = parseInt(sel.value, 10);
+    const player = state.players.find(p => p.id === pid);
+    if (!player) return;
+    player.nextRoundUnplayed = pts;
+    autosave();
+  }
+
+  renderUnplayedModalContent();
+}
+
+function removeUnplayedEntry(key) {
+  if (isSetupVisible()) {
+    pendingRound1Unplayed.delete(String(key));
+  } else {
+    const pid = parseInt(key, 10);
+    const player = state.players.find(p => p.id === pid);
+    if (player) {
+      player.nextRoundUnplayed = null;
+      autosave();
+    }
+  }
+  renderUnplayedModalContent();
 }
 
 // ============================================================================
@@ -973,6 +1237,13 @@ function startTournament() {
     );
     return;
   }
+
+  parsed.forEach(p => {
+    if (pendingRound1Unplayed.has(p.name)) {
+      p.nextRoundUnplayed = pendingRound1Unplayed.get(p.name);
+    }
+  });
+  pendingRound1Unplayed.clear();
 
   state.totalRounds = rounds;
   state.tieBreakSystem = document.querySelector('input[name="tiebreak"]:checked').value;
@@ -1030,6 +1301,13 @@ function simulateTournament() {
     return;
   }
 
+  parsed.forEach(p => {
+    if (pendingRound1Unplayed.has(p.name)) {
+      p.nextRoundUnplayed = pendingRound1Unplayed.get(p.name);
+    }
+  });
+  pendingRound1Unplayed.clear();
+
   state.totalRounds = rounds;
   state.tieBreakSystem = document.querySelector('input[name="tiebreak"]:checked').value;
   state.players = parsed;
@@ -1048,6 +1326,18 @@ function simulateTournament() {
       const b = pair.black;
 
       if (!b) {
+        if (pair.unplayed) {
+          const pts = pair.unplayedPoints === 0.5 ? 0.5 : 0;
+          w.score += pts;
+          w.history.push({
+            round: state.currentRound,
+            opponent: null,
+            color: '-',
+            result: pts === 0.5 ? '0.5-0' : '0-0',
+            unplayed: true
+          });
+          return;
+        }
         w.score += 1;
         w.history.push({ round: state.currentRound, opponent: null, color: '-', result: '1-0' });
         return;
@@ -1439,46 +1729,70 @@ function topDownMatching(orderedIds, allowed, compareCandidates, initialWitness 
 // ============================================================================
 
 function pairSwissRound(activePlayers, roundNumber) {
-  const eligible = activePlayers.filter(p => !p.withdrawn);
-  if (eligible.length === 0) return [];
+  const unplayedPlayers = activePlayers.filter(
+    p => !p.withdrawn && (p.nextRoundUnplayed === 0.5 || p.nextRoundUnplayed === 0)
+  );
+  const eligible = activePlayers.filter(
+    p => !p.withdrawn && p.nextRoundUnplayed !== 0.5 && p.nextRoundUnplayed !== 0
+  );
 
-  if (roundNumber === 2) {
-    const totalInitial = state.players.length;
+  let pairings = [];
 
-    if (totalInitial >= 16) {
-      const abCutoff = 2 * getGroupABSize(totalInitial);
-      const poolAB = shuffleArray(eligible.filter(p => p.seed <= abCutoff))
-        .sort((a, b) => b.score - a.score);
-      const poolCRaw = eligible.filter(p => p.seed > abCutoff);
+  if (eligible.length > 0) {
+    if (roundNumber === 2) {
+      const totalInitial = state.players.length;
 
-      // If a Round 1 withdrawal left A∪B with an odd number of players,
-      // move the lowest-placed player from A∪B into C so A∪B stays even
-      // and any bye is always drawn from C.
-      if (poolAB.length % 2 !== 0) {
-        poolCRaw.push(poolAB.pop());
+      if (totalInitial >= 16) {
+        const abCutoff = 2 * getGroupABSize(totalInitial);
+        const poolAB = shuffleArray(eligible.filter(p => p.seed <= abCutoff))
+          .sort((a, b) => b.score - a.score);
+        const poolCRaw = eligible.filter(p => p.seed > abCutoff);
+
+        // If a Round 1 withdrawal or unplayed round left A∪B with an odd number of players,
+        // move the lowest-placed player from A∪B into C so A∪B stays even
+        // and any bye is always drawn from C.
+        if (poolAB.length % 2 !== 0) {
+          poolCRaw.push(poolAB.pop());
+        }
+
+        const poolC = shuffleArray(poolCRaw).sort((a, b) => b.score - a.score);
+
+        const pairingsAB = pairPool(poolAB, roundNumber);
+        const pairingsC = pairPool(poolC, roundNumber);
+
+        if (pairingsAB !== null && pairingsC !== null) {
+          pairings = [...pairingsAB, ...pairingsC];
+          pairings.forEach((pair, idx) => { pair.board = idx + 1; });
+        } else {
+          // Fallback to full-field pairing if either separate pool cannot be paired
+          pairings = pairPool([...poolAB, ...poolC].sort((a, b) => b.score - a.score), roundNumber);
+        }
+      } else {
+        const orderedAll = shuffleArray(eligible).sort((a, b) => b.score - a.score);
+        pairings = pairPool(orderedAll, roundNumber);
       }
-
-      const poolC = shuffleArray(poolCRaw).sort((a, b) => b.score - a.score);
-
-      const pairingsAB = pairPool(poolAB, roundNumber);
-      const pairingsC = pairPool(poolC, roundNumber);
-
-      if (pairingsAB !== null && pairingsC !== null) {
-        const combined = [...pairingsAB, ...pairingsC];
-        combined.forEach((pair, idx) => { pair.board = idx + 1; });
-        return combined;
-      }
-
-      // Fallback to full-field pairing if either separate pool cannot be paired
-      return pairPool([...poolAB, ...poolC].sort((a, b) => b.score - a.score), roundNumber);
+    } else {
+      const orderedPlayers = eligible.sort(compareStandings);
+      pairings = pairPool(orderedPlayers, roundNumber);
     }
-
-    const orderedAll = shuffleArray(eligible).sort((a, b) => b.score - a.score);
-    return pairPool(orderedAll, roundNumber);
   }
 
-  const orderedPlayers = eligible.sort(compareStandings);
-  return pairPool(orderedPlayers, roundNumber);
+  if (pairings === null) return null;
+
+  let nextBoard = pairings.length + 1;
+  for (const u of unplayedPlayers) {
+    pairings.push({
+      board: nextBoard++,
+      white: u,
+      black: null,
+      unplayed: true,
+      unplayedPoints: u.nextRoundUnplayed,
+      result: u.nextRoundUnplayed === 0.5 ? '½-0 (Spelfri)' : '0-0 (Spelfri)'
+    });
+    u.nextRoundUnplayed = null;
+  }
+
+  return pairings;
 }
 
 function pairPool(orderedPlayers, roundNumber) {
@@ -1534,9 +1848,9 @@ function pairPool(orderedPlayers, roundNumber) {
     }
   }
 
-  // Hard rule: double byes are strictly forbidden.
+  // Hard rule: double byes are strictly forbidden (requested unplayed rounds do not count as PAB).
   // Eligible bye candidates are checked from the bottom of the standings upward.
-  const hadBye = p => (p.history || []).some(h => h.opponent === null);
+  const hadBye = p => (p.history || []).some(h => h.opponent === null && !h.unplayed);
   let byeCandidates = [null];
 
   if (orderedIds.length % 2 !== 0) {
@@ -1575,7 +1889,7 @@ function pairPool(orderedPlayers, roundNumber) {
     return graph;
   }
 
-// Prefer max consecutive run <= 3 (2-blocks & 3-blocks); relax only if forced.
+  // Prefer max consecutive run <= 3 (2-blocks & 3-blocks); relax only if forced.
   for (let maxRun = 3; maxRun <= highestPossibleRun; maxRun++) {
     // First forbid any final colour imbalance (|W - B| > 1);
     // only accept imbalance as a fallback if no balanced matching exists.
@@ -1666,6 +1980,8 @@ function renderPairings() {
     nextBtn.textContent = (state.currentRound >= state.totalRounds) ? '🏁 Avsluta turnering' : '✅ Nästa rond';
   }
 
+  updateUnplayedButtonLabels();
+
   const curRound = state.rounds[state.currentRound - 1];
   const tbody = document.getElementById('pairings-table-body');
   tbody.innerHTML = '';
@@ -1717,7 +2033,9 @@ function renderPairings() {
     tr.appendChild(resultTd);
 
     const blackTd = document.createElement('td');
-    blackTd.textContent = pair.black ? formatPairingPlayer(pair.black) : 'FRIROND';
+    blackTd.textContent = pair.black
+      ? formatPairingPlayer(pair.black)
+      : (pair.unplayed ? 'Spelfri' : 'FRIROND');
     tr.appendChild(blackTd);
 
     tbody.appendChild(tr);
@@ -1739,6 +2057,23 @@ function submitRound() {
     const res = pair.result;
 
     if (!b) {
+      if (pair.unplayed) {
+        const pts = pair.unplayedPoints === 0.5 ? 0.5 : 0;
+        if (w.withdrawn) {
+          pair.result = '0-0 (Utgått)';
+          w.history.push({ round: state.currentRound, opponent: null, color: '-', result: '0-0', unplayed: true });
+        } else {
+          w.score += pts;
+          w.history.push({
+            round: state.currentRound,
+            opponent: null,
+            color: '-',
+            result: pts === 0.5 ? '0.5-0' : '0-0',
+            unplayed: true
+          });
+        }
+        return;
+      }
       if (w.withdrawn) {
         pair.result = '0-0 (Utgått)';
         w.history.push({ round: state.currentRound, opponent: null, color: '-', result: '0-0' });
@@ -1993,7 +2328,9 @@ function openAllRoundsModal() {
       <tbody>
         ${r.pairings.map(pair => {
           const wStr = pair.white ? formatPairingPlayer(pair.white) : 'FRIROND';
-          const bStr = pair.black ? formatPairingPlayer(pair.black) : 'FRIROND';
+          const bStr = pair.black
+            ? formatPairingPlayer(pair.black)
+            : (pair.unplayed ? 'Spelfri' : 'FRIROND');
           let res = pair.result || '–';
           if (res === '0.5-0.5') res = '½-½';
           if (pair.forfeit && pair.result !== '0-0') res += ' (w.o.)';
@@ -2025,6 +2362,7 @@ function confirmWithdrawal() {
   if (!player) return;
 
   player.withdrawn = true;
+  player.nextRoundUnplayed = null;
 
   const curRound = state.rounds[state.currentRound - 1];
   if (curRound) {
@@ -2167,7 +2505,11 @@ function generateTRF() {
         if (!pairing.black) {
           oppId = '0000';
           color = '-';
-          resChar = (p.withdrawn || pairing.result === '0-0 (Utgått)' || pairing.result === '0-0 (Withdrawn)' || pairing.result === '0-0') ? 'Z' : 'U';
+          if (pairing.unplayed) {
+            resChar = (!p.withdrawn && pairing.unplayedPoints === 0.5) ? 'H' : 'Z';
+          } else {
+            resChar = (p.withdrawn || pairing.result === '0-0 (Utgått)' || pairing.result === '0-0 (Withdrawn)' || pairing.result === '0-0') ? 'Z' : 'U';
+          }
         } else {
           const isWhite = pairing.white && pairing.white.id === p.id;
           const oppObj = isWhite ? pairing.black : pairing.white;
@@ -2254,7 +2596,7 @@ function saveTRF() {
 const roundInput = document.getElementById('round-count');
 if (roundInput) {
   roundInput.addEventListener('keydown', e => {
-    if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'PageUp' || e.key === 'PageDown') {
+    if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown'].includes(e.key)) {
       e.preventDefault();
     }
   });
