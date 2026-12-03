@@ -481,14 +481,16 @@ a { color:var(--accent); }
       <div style="margin-top:.85rem">
         <label>Särskiljningssystem (tabell och gruppordning)</label>
         <div class="radio-group">
-          <label class="radio-option">
-            <input type="radio" name="tTiebreak" id="tbWnt" value="wnt" checked>
-            WNT (Winther-poäng)
+          <div class="radio-option">
+            <label class="radio-option">
+              <input type="radio" name="tTiebreak" id="tbWnt" value="wnt" checked>
+              WNT (Winther-poäng)
+            </label>
             <button type="button" class="small"
-                    onclick="event.preventDefault(); event.stopPropagation(); const d = document.getElementById('wntDialog'); d.showModal(); d.scrollTop = 0;">
+                    onclick="const d = document.getElementById('wntDialog'); d.showModal(); d.scrollTop = 0;">
               Om WNT
             </button>
-          </label>
+          </div>
 
           <label class="radio-option">
             <input type="radio" name="tTiebreak" id="tbFide" value="fide">
