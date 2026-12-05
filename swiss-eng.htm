@@ -237,15 +237,16 @@ Settings and tournament data autosave continuously to browser storage (<code>loc
     </p>
     <textarea id="player-input" spellcheck="false" placeholder="Smith, Alice;IM;Central Chess Club;2320&#10;Jones, Bob;;Westside Chess Club;1740"></textarea>
 
-    <div class="btn-bar">
+   <div class="btn-bar">
       <input type="file" id="txt-file-input" accept=".txt,.csv,text/plain,text/csv" style="display:none">
       <input type="file" id="json-file-input" accept=".json" style="display:none">
       <button type="button" onclick="document.getElementById('txt-file-input').click()">📄 Load .txt / .csv File</button>
       <button type="button" onclick="document.getElementById('json-file-input').click()">📂 Load Tournament (JSON)</button>
-      <button type="button" class="secondary" onclick="load32ClubPlayers()">🧑‍🧒‍🧒 32 Club Players</button>
+      <button type="button" class="secondary" onclick="load60ClubPlayers()">🧑‍🧒‍🧒 60 Club Players</button>
       <button type="button" class="secondary" onclick="clearPlayerList()">🗑️ Clear</button>
       <button type="button" id="setup-unplayed-btn" class="secondary" onclick="openUnplayedModal()">⏸️ Register unplayed round</button>
       <button type="button" onclick="startTournament()">▶️ Start Tournament</button>
+      <button type="button" class="secondary" onclick="simulateTournament()">🎲 Simulate Tournament</button>
     </div>
   </div>
 
@@ -746,7 +747,7 @@ function printFinalStandings() {
   window.print();
 }
 
-function load32ClubPlayers() {
+function load60ClubPlayers() {
   const sample = [
     "Smith, Oliver;IM;Central Chess Club;2280",
     "Taylor, Jack;FM;Northside Chess Club;2245",
@@ -755,26 +756,54 @@ function load32ClubPlayers() {
     "Evans, Charlie;FM;Riverside Chess Club;2165",
     "Walker, Thomas;;Northside Chess Club;2140",
     "Robinson, George;CM;University Chess Club;2115",
+    "Wright, Sebastian;;Northside Chess Club;2100",
     "Al-Mansoor, Yusuf;FM;Central Chess Club;2095",
+    "King, Alexander;;University Chess Club;2085",
+    "Edwards, Hannah;WFM;Central Chess Club;2080",
     "Thompson, William;;West End Chess Club;2070",
+    "Collins, Liam;;West End Chess Club;2060",
     "White, Daniel;;Riverside Chess Club;2050",
+    "Stewart, Noah;;Riverside Chess Club;2040",
     "Hall, Matthew;;Northside Chess Club;2030",
+    "Sanchez, Mateo;;Northside Chess Club;2020",
     "Green, Samuel;;University Chess Club;2010",
+    "Murphy, Ethan;;University Chess Club;2000",
     "Parker, Emily;WFM;Central Chess Club;1990",
+    "Rogers, Charlotte;;Central Chess Club;1980",
     "Martin, Joseph;;West End Chess Club;1970",
+    "Cook, Oscar;;West End Chess Club;1960",
     "Clark, David;;Riverside Chess Club;1950",
+    "Morgan, Mason;;Riverside Chess Club;1940",
     "Lewis, Benjamin;;Northside Chess Club;1930",
+    "Bell, Grace;;Northside Chess Club;1920",
     "Clarke, Edward;;University Chess Club;1910",
+    "Cooper, Theo;;University Chess Club;1900",
     "Jackson, Henry;;Central Chess Club;1890",
+    "Richardson, Max;;Central Chess Club;1885",
+    "Cox, Isaac;;West End Chess Club;1880",
     "Wood, Lucas;;West End Chess Club;1870",
+    "Howard, Amelia;;Riverside Chess Club;1860",
     "Turner, Arthur;;Riverside Chess Club;1850",
+    "Peterson, Dylan;;Northside Chess Club;1840",
     "Scott, Leo;;Northside Chess Club;1830",
+    "Gray, Logan;;University Chess Club;1820",
     "Mensah, Kofi;;University Chess Club;1810",
+    "Ramirez, Sofia;;Central Chess Club;1800",
     "Morris, Charles;;Central Chess Club;1790",
+    "James, Caleb;;West End Chess Club;1785",
+    "Hughes, Owen;;Riverside Chess Club;1780",
     "Ward, Robert;;West End Chess Club;1770",
+    "Price, Isla;;Northside Chess Club;1765",
+    "Ross, Adam;;University Chess Club;1760",
     "Watson, Louis;;Riverside Chess Club;1750",
+    "Foster, Toby;;Central Chess Club;1745",
+    "Powell, Chloe;;West End Chess Club;1740",
     "Davis, Frederick;;Northside Chess Club;1730",
+    "Jenkins, Luke;;Riverside Chess Club;1725",
+    "Perry, Gabriel;;Northside Chess Club;1720",
     "Miller, Archie;;University Chess Club;1710",
+    "Butler, Freya;;University Chess Club;1705",
+    "Barnes, Hugo;;Central Chess Club;1700",
     "Baker, Albert;;Central Chess Club;1690",
     "Brooks, Nathan;;West End Chess Club;1670",
     "Young, Peter;;Riverside Chess Club;1650",
@@ -1324,6 +1353,181 @@ function startTournament() {
   generateRound1();
   autosave();
   renderPairings();
+}
+
+function simulateGameResult(white, black) {
+  const rW = Number.isFinite(white.rating) ? white.rating : 1500;
+  const rB = Number.isFinite(black.rating) ? black.rating : 1500;
+
+  // Elo expected score for White (including a small +25 Elo White advantage)
+  const expectedWhite = 1 / (1 + Math.pow(10, (rB - (rW + 25)) / 400));
+
+  // Draw probability peaks near 28% for equal ratings and tapers for mismatches
+  const drawProb = Math.max(0.05, Math.min(0.30, 0.28 * (1 - Math.abs(expectedWhite - 0.5) * 1.5)));
+  const whiteWinProb = Math.max(0, Math.min(1 - drawProb, expectedWhite - drawProb / 2));
+
+  const roll = Math.random();
+  if (roll < whiteWinProb) return '1-0';
+  if (roll < whiteWinProb + drawProb) return '0.5-0.5';
+  return '0-1';
+}
+
+function simulateTournament() {
+  const parsed = parsePlayers();
+  if (parsed.length < 4) {
+    alert('Please enter at least 4 players to simulate the tournament.');
+    return;
+  }
+
+  state.name = document.getElementById('tournament-name').value.trim() || 'Swiss Tournament';
+  const rounds = parseInt(document.getElementById('round-count').value, 10);
+  if (!Number.isInteger(rounds) || rounds < 1) {
+    alert('Number of rounds must be at least 1.');
+    return;
+  }
+
+  const maxRoundsWithoutRematches = parsed.length % 2 === 0
+    ? parsed.length - 1
+    : parsed.length;
+
+  if (rounds > maxRoundsWithoutRematches) {
+    alert(
+      `With ${parsed.length} players, at most ` +
+      `${maxRoundsWithoutRematches} rounds can be played without rematches.`
+    );
+    return;
+  }
+
+  const setupCb = document.getElementById('setup-weighted-scoring-enabled');
+  const setupInput = document.getElementById('setup-weighted-scoring-input');
+  if (setupCb && setupCb.checked && !parseWeightedScoring(setupInput.value)) {
+    alert('Invalid Weighted Scoring format. Use 1 to 4 entries like 3:1:0.5;6:2:1;9:4:1.5 (separated by ; or space).');
+    return;
+  }
+  state.weightedScoring = {
+    enabled: !!(setupCb && setupCb.checked),
+    spec: setupInput ? setupInput.value : '3:1:0.5;6:2:1;9:4:1.5'
+  };
+  applyWeightedScoringUI(state.weightedScoring);
+
+  parsed.forEach(p => {
+    if (pendingRound1Unplayed.has(p.name)) {
+      p.nextRoundUnplayed = pendingRound1Unplayed.get(p.name);
+    }
+  });
+  pendingRound1Unplayed.clear();
+
+  state.totalRounds = rounds;
+  state.r1ColorOption = document.querySelector('input[name="r1-color"]:checked').value;
+  state.tieBreakSystem = document.querySelector('input[name="tiebreak"]:checked').value;
+  state.randomizeRatingGroups = document.getElementById('randomize-rating-groups').checked;
+  state.players = parsed;
+  state.rounds = [];
+  state.currentRound = 1;
+  state.finished = false;
+
+  document.getElementById('setup-section').style.display = 'none';
+  generateRound1();
+
+  while (true) {
+    const curRound = state.rounds[state.currentRound - 1];
+
+    curRound.pairings.forEach(pair => {
+      const w = pair.white;
+      const b = pair.black;
+
+      if (!b) {
+        if (pair.unplayed) {
+          const pts = pair.unplayedPoints === 0.5 ? 0.5 : 0;
+          w.score += pts;
+          w.history.push({
+            round: state.currentRound,
+            opponent: null,
+            color: '-',
+            result: pts === 0.5 ? '0.5-0' : '0-0',
+            unplayed: true
+          });
+          return;
+        }
+        w.score += 1;
+        w.history.push({ round: state.currentRound, opponent: null, color: '-', result: '1-0' });
+        return;
+      }
+
+      const res = simulateGameResult(w, b);
+      pair.result = res;
+
+      w.opponents.push(b.id);
+      b.opponents.push(w.id);
+
+      if (res === '1-0') {
+        w.score += 1;
+        w.history.push({ round: state.currentRound, opponent: b.id, color: 'W', result: '1-0' });
+        b.history.push({ round: state.currentRound, opponent: w.id, color: 'B', result: '0-1' });
+      } else if (res === '0.5-0.5') {
+        w.score += 0.5;
+        b.score += 0.5;
+        w.history.push({ round: state.currentRound, opponent: b.id, color: 'W', result: '0.5-0.5' });
+        b.history.push({ round: state.currentRound, opponent: w.id, color: 'B', result: '0.5-0.5' });
+      } else {
+        b.score += 1;
+        w.history.push({ round: state.currentRound, opponent: b.id, color: 'W', result: '0-1' });
+        b.history.push({ round: state.currentRound, opponent: w.id, color: 'B', result: '1-0' });
+      }
+    });
+
+    recalculateTiebreaks();
+
+    if (state.currentRound >= state.totalRounds) {
+      break;
+    }
+
+    const nextRound = state.currentRound + 1;
+
+    if (nextRound === 2) {
+      if (!generateRound2()) {
+        alert('Simulation stopped before round 2: could not generate pairings.');
+        break;
+      }
+    } else {
+      const active = state.players.filter(p => !p.withdrawn);
+      const unplayedPlayers = active.filter(
+        p => p.nextRoundUnplayed === 0.5 || p.nextRoundUnplayed === 0
+      );
+      const eligible = active.filter(
+        p => p.nextRoundUnplayed !== 0.5 && p.nextRoundUnplayed !== 0
+      );
+      const isFinalEvenRound =
+        nextRound === state.totalRounds && state.totalRounds % 2 === 0;
+      const pairings = eligible.length > 0
+        ? pairRound3Plus(eligible, { preferOppositeColor: isFinalEvenRound })
+        : [];
+
+      if (pairings === null) {
+        alert(`Simulation stopped before round ${nextRound}: could not generate pairings.`);
+        break;
+      }
+
+      let nextBoard = pairings.length + 1;
+      for (const u of unplayedPlayers) {
+        pairings.push({
+          board: nextBoard++,
+          white: u,
+          black: null,
+          unplayed: true,
+          unplayedPoints: u.nextRoundUnplayed,
+          result: u.nextRoundUnplayed === 0.5 ? '½-0 (Unplayed)' : '0-0 (Unplayed)'
+        });
+        u.nextRoundUnplayed = null;
+      }
+
+      state.rounds.push({ roundNum: nextRound, pairings });
+    }
+
+    state.currentRound = nextRound;
+  }
+
+  finishTournament();
 }
 
 function generateRound1() {

@@ -241,13 +241,13 @@ code {
       <input type="file" id="json-file-input" accept=".json" style="display:none">
       <button type="button" onclick="document.getElementById('txt-file-input').click()">📄 Läs in .txt- / .csv-fil</button>
       <button type="button" onclick="document.getElementById('json-file-input').click()">📂 Ladda turnering (JSON)</button>
-      <button type="button" class="secondary" onclick="load32ClubPlayers()">🧑‍🧒‍🧒 32 klubbspelare</button>
+      <button type="button" class="secondary" onclick="load60ClubPlayers()">🧑‍🧒‍🧒 60 klubbspelare</button>
       <button type="button" class="secondary" onclick="clearPlayerList()">🗑️ Rensa</button>
       <button type="button" id="setup-unplayed-btn" class="secondary" onclick="openUnplayedModal()">⏸️ Registrera spelfri rond</button>
       <button type="button" onclick="startTournament()">▶️ Starta turnering</button>
+      <button type="button" class="secondary" onclick="simulateTournament()">🎲 Simulera turnering</button>
     </div>
   </div>
-
   <!-- Pairings Section -->
   <div id="pairings-section" style="display:none;">
     <h2 id="round-title">Lottning</h2>
@@ -753,7 +753,7 @@ function printFinalStandings() {
   window.print();
 }
 
-function load32ClubPlayers() {
+function load60ClubPlayers() {
   const sample = [
     "Andersson, Erik;IM;Stockholms Schacksällskap;2280",
     "Johansson, Lars;FM;Lunds ASK;2245",
@@ -762,26 +762,54 @@ function load32ClubPlayers() {
     "Eriksson, Johan;FM;Uppsala SSS;2165",
     "Gustafsson, Per;;Örgryte SK;2140",
     "Larsson, Mikael;CM;Norrköpings SK;2115",
+    "Holm, Gustav;;Lunds ASK;2100",
     "Al-Mansoor, Yusuf;FM;Stockholms Schacksällskap;2095",
+    "Sandberg, Viktor;;Limhamns SK;2085",
+    "Bergström, Astrid;WFM;Västerås SK;2080",
     "Olsson, Fredrik;;Lunds ASK;2070",
+    "Nyström, Oskar;;Uppsala SSS;2060",
     "Persson, Daniel;;Limhamns SK;2050",
+    "Engström, Henrik;;Örgryte SK;2040",
     "Lindberg, Mattias;;Västerås SK;2030",
+    "Forsberg, Hanna;;Norrköpings SK;2020",
     "Berg, Samuel;;Uppsala SSS;2010",
+    "Ekström, Filip;;Stockholms Schacksällskap;2000",
     "Lindqvist, Emma;WFM;Örgryte SK;1990",
+    "Lundgren, Marcus;;Lunds ASK;1980",
     "Martinsson, Jonas;;Norrköpings SK;1970",
+    "Håkansson, Maja;;Limhamns SK;1960",
     "Klark, David;;Stockholms Schacksällskap;1950",
+    "Wallin, Sebastian;;Västerås SK;1940",
     "Levander, Benjamin;;Lunds ASK;1930",
+    "Åkesson, Tobias;;Uppsala SSS;1920",
     "Klasson, Edvard;;Limhamns SK;1910",
+    "Söderberg, Linnea;;Örgryte SK;1900",
     "Jakobsson, Henrik;;Västerås SK;1890",
+    "Blomqvist, Anton;;Norrköpings SK;1885",
+    "Hedlund, Simon;;Stockholms Schacksällskap;1880",
     "Wood, Lukas;;Uppsala SSS;1870",
+    "Wikström, Clara;;Lunds ASK;1860",
     "Thörn, Artur;;Örgryte SK;1850",
+    "Nordström, Elias;;Limhamns SK;1840",
     "Scott, Leo;;Norrköpings SK;1830",
+    "Eklund, Rasmus;;Västerås SK;1820",
     "Mensah, Kofi;;Stockholms Schacksällskap;1810",
+    "Lindholm, Sara;;Uppsala SSS;1800",
     "Månsson, Karl;;Lunds ASK;1790",
+    "Löfgren, Axel;;Örgryte SK;1785",
+    "Nyberg, Jonathan;;Norrköpings SK;1780",
     "Vård, Robert;;Limhamns SK;1770",
+    "Magnusson, Ida;;Stockholms Schacksällskap;1765",
+    "Sjögren, Emil;;Lunds ASK;1760",
     "Vats, Ludvig;;Västerås SK;1750",
+    "Berggren, Viktor;;Limhamns SK;1745",
+    "Fransson, Nora;;Västerås SK;1740",
     "Davidsson, Fredrik;;Uppsala SSS;1730",
+    "Sundqvist, Adam;;Uppsala SSS;1725",
+    "Holmberg, Gabriel;;Örgryte SK;1720",
     "Miller, Arvid;;Örgryte SK;1710",
+    "Strömberg, Alva;;Norrköpings SK;1705",
+    "Lundqvist, Hugo;;Stockholms Schacksällskap;1700",
     "Bagare, Albin;;Norrköpings SK;1690",
     "Broström, Natan;;Stockholms Schacksällskap;1670",
     "Bengtsson, Sofia;;Lunds ASK;1650",
@@ -1331,6 +1359,181 @@ function startTournament() {
   generateRound1();
   autosave();
   renderPairings();
+}
+
+function simulateGameResult(white, black) {
+  const rW = Number.isFinite(white.rating) ? white.rating : 1500;
+  const rB = Number.isFinite(black.rating) ? black.rating : 1500;
+
+  // Elo expected score for White (including a small +25 Elo White advantage)
+  const expectedWhite = 1 / (1 + Math.pow(10, (rB - (rW + 25)) / 400));
+
+  // Draw probability peaks near 28% for equal ratings and tapers for mismatches
+  const drawProb = Math.max(0.05, Math.min(0.30, 0.28 * (1 - Math.abs(expectedWhite - 0.5) * 1.5)));
+  const whiteWinProb = Math.max(0, Math.min(1 - drawProb, expectedWhite - drawProb / 2));
+
+  const roll = Math.random();
+  if (roll < whiteWinProb) return '1-0';
+  if (roll < whiteWinProb + drawProb) return '0.5-0.5';
+  return '0-1';
+}
+
+function simulateTournament() {
+  const parsed = parsePlayers();
+  if (parsed.length < 4) {
+    alert('Ange minst 4 spelare för att simulera turneringen.');
+    return;
+  }
+
+  state.name = document.getElementById('tournament-name').value.trim() || 'Schweizisk turnering';
+  const rounds = parseInt(document.getElementById('round-count').value, 10);
+  if (!Number.isInteger(rounds) || rounds < 1) {
+    alert('Antal ronder måste vara minst 1.');
+    return;
+  }
+
+  const maxRoundsWithoutRematches = parsed.length % 2 === 0
+    ? parsed.length - 1
+    : parsed.length;
+
+  if (rounds > maxRoundsWithoutRematches) {
+    alert(
+      `Med ${parsed.length} spelare kan högst ` +
+      `${maxRoundsWithoutRematches} ronder teoretiskt spelas utan omspel.`
+    );
+    return;
+  }
+
+  const setupCb = document.getElementById('setup-weighted-scoring-enabled');
+  const setupInput = document.getElementById('setup-weighted-scoring-input');
+  if (setupCb && setupCb.checked && !parseWeightedScoring(setupInput.value)) {
+    alert('Ogiltigt format för viktad poängsättning. Använd 1–4 poster, t.ex. 3:1:0,5;6:2:1;9:4:1,5, separerade med ; eller mellanslag.');
+    return;
+  }
+  state.weightedScoring = {
+    enabled: !!(setupCb && setupCb.checked),
+    spec: setupInput ? setupInput.value : '3:1:0,5;6:2:1;9:4:1,5'
+  };
+  applyWeightedScoringUI(state.weightedScoring);
+
+  parsed.forEach(p => {
+    if (pendingRound1Unplayed.has(p.name)) {
+      p.nextRoundUnplayed = pendingRound1Unplayed.get(p.name);
+    }
+  });
+  pendingRound1Unplayed.clear();
+
+  state.totalRounds = rounds;
+  state.r1ColorOption = document.querySelector('input[name="r1-color"]:checked').value;
+  state.tieBreakSystem = document.querySelector('input[name="tiebreak"]:checked').value;
+  state.randomizeRatingGroups = document.getElementById('randomize-rating-groups').checked;
+  state.players = parsed;
+  state.rounds = [];
+  state.currentRound = 1;
+  state.finished = false;
+
+  document.getElementById('setup-section').style.display = 'none';
+  generateRound1();
+
+  while (true) {
+    const curRound = state.rounds[state.currentRound - 1];
+
+    curRound.pairings.forEach(pair => {
+      const w = pair.white;
+      const b = pair.black;
+
+      if (!b) {
+        if (pair.unplayed) {
+          const pts = pair.unplayedPoints === 0.5 ? 0.5 : 0;
+          w.score += pts;
+          w.history.push({
+            round: state.currentRound,
+            opponent: null,
+            color: '-',
+            result: pts === 0.5 ? '0.5-0' : '0-0',
+            unplayed: true
+          });
+          return;
+        }
+        w.score += 1;
+        w.history.push({ round: state.currentRound, opponent: null, color: '-', result: '1-0' });
+        return;
+      }
+
+      const res = simulateGameResult(w, b);
+      pair.result = res;
+
+      w.opponents.push(b.id);
+      b.opponents.push(w.id);
+
+      if (res === '1-0') {
+        w.score += 1;
+        w.history.push({ round: state.currentRound, opponent: b.id, color: 'W', result: '1-0' });
+        b.history.push({ round: state.currentRound, opponent: w.id, color: 'B', result: '0-1' });
+      } else if (res === '0.5-0.5') {
+        w.score += 0.5;
+        b.score += 0.5;
+        w.history.push({ round: state.currentRound, opponent: b.id, color: 'W', result: '0.5-0.5' });
+        b.history.push({ round: state.currentRound, opponent: w.id, color: 'B', result: '0.5-0.5' });
+      } else {
+        b.score += 1;
+        w.history.push({ round: state.currentRound, opponent: b.id, color: 'W', result: '0-1' });
+        b.history.push({ round: state.currentRound, opponent: w.id, color: 'B', result: '1-0' });
+      }
+    });
+
+    recalculateTiebreaks();
+
+    if (state.currentRound >= state.totalRounds) {
+      break;
+    }
+
+    const nextRound = state.currentRound + 1;
+
+    if (nextRound === 2) {
+      if (!generateRound2()) {
+        alert('Simuleringen avbröts före rond 2: kunde inte skapa lottning.');
+        break;
+      }
+    } else {
+      const active = state.players.filter(p => !p.withdrawn);
+      const unplayedPlayers = active.filter(
+        p => p.nextRoundUnplayed === 0.5 || p.nextRoundUnplayed === 0
+      );
+      const eligible = active.filter(
+        p => p.nextRoundUnplayed !== 0.5 && p.nextRoundUnplayed !== 0
+      );
+      const isFinalEvenRound =
+        nextRound === state.totalRounds && state.totalRounds % 2 === 0;
+      const pairings = eligible.length > 0
+        ? pairRound3Plus(eligible, { preferOppositeColor: isFinalEvenRound })
+        : [];
+
+      if (pairings === null) {
+        alert(`Simuleringen avbröts före rond ${nextRound}: kunde inte skapa lottning.`);
+        break;
+      }
+
+      let nextBoard = pairings.length + 1;
+      for (const u of unplayedPlayers) {
+        pairings.push({
+          board: nextBoard++,
+          white: u,
+          black: null,
+          unplayed: true,
+          unplayedPoints: u.nextRoundUnplayed,
+          result: u.nextRoundUnplayed === 0.5 ? '½-0 (Unplayed)' : '0-0 (Unplayed)'
+        });
+        u.nextRoundUnplayed = null;
+      }
+
+      state.rounds.push({ roundNum: nextRound, pairings });
+    }
+
+    state.currentRound = nextRound;
+  }
+
+  finishTournament();
 }
 
 function generateRound1() {
