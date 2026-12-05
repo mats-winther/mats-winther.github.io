@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Pairing System Evaluator: simulate and compare Winther Swiss, FIDE Dutch, Dubov, Burstein, Lim, and Club Swiss pairing systems.">
+<meta name="description" content="Pairing System Evaluator: simulate and compare Block-Colour Swiss, Winther Swiss, FIDE Dutch, Dubov, Burstein, Lim, and Club Swiss pairing systems.">
 <meta name="author" content="Mats Winther">
 <title>Pairing System Evaluator</title>
 <style>
@@ -102,12 +102,13 @@
     <div class="rules-box">
       <h3>Evaluated Pairing Systems</h3>
       <ul>
+	<li><strong>Block-Colour Swiss:</strong> Block-colour pairing with remaining-rounds look-ahead and Edmonds Blossom matching (<code>BlockColorSwissCore</code>).</li>
         <li><strong>Winther Swiss:</strong> Block-Colour Swiss with Global Weighted Blossom, soft S1/S2 geometry, and disruption rotation (<code>WintherSwissCore</code>).</li>
         <li><strong>FIDE Dutch (2026):</strong> Reference Dutch Swiss pairing engine (<code>Dutch2026Core</code>).</li>
         <li><strong>FIDE Dubov (2026):</strong> Reference Dubov Swiss pairing engine (<code>Dubov2026Core</code>).</li>
         <li><strong>FIDE Burstein (2026):</strong> Reference Burstein Swiss pairing engine with Dutch seeding (<code>Burstein2026Core</code>).</li>
         <li><strong>FIDE Lim (2026):</strong> Reference Lim Swiss pairing engine (<code>LimCore</code>).</li>
-        <li><strong>Club Swiss:</strong> Randomized A/B/C group seeding + top-down Swiss pairing.</li>
+        <li><strong>Club Swiss:</strong> Randomized A/B/C group seeding + top-down Swiss pairing. Double colours and floats are not reduced (<code>ClubSwissCore</code>).</li>
         <li><strong>Consistent Game Outcomes:</strong> Game results are generated from rating differences in the first simulation (Winther Swiss) and reused for the same opponent matchups in subsequent simulations. Final standings for all systems are ranked by Points, Buchholz Cut 1 (BH-1), Buchholz (BH), and Sonneborn-Berger (SB).</li>
       </ul>
     </div>
@@ -150,6 +151,642 @@
 
 <script>
 "use strict";
+
+/* ========================================================================== */
+/* BLOCK-COLOUR SWISS PAIRING CORE (adapted from bcswiss.txt)                 */
+/* ========================================================================== */
+
+function BlockColorSwissCore() {
+  const VERSION = "block-color-swiss-2026";
+
+  const COST_SINGLE_FINAL = 10;
+  const COST_SINGLE_INTERIOR = 12;
+  const COST_TRIPLE = 500;
+  const COST_IMBALANCE = 50000;
+  const COST_FOUR = 50000000;
+
+  const dpCache = new Map();
+
+  function shuffleArray(arr) {
+    const res = [...arr];
+    for (let i = res.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [res[i], res[j]] = [res[j], res[i]];
+    }
+    return res;
+  }
+
+  function scrambleTail(arr, count) {
+    const n = Math.min(count, arr.length);
+    if (n <= 1) return [...arr];
+    return [...arr.slice(0, arr.length - n), ...shuffleArray(arr.slice(arr.length - n))];
+  }
+
+  function getGroupABSize(n) {
+    return Math.floor(n / 6) * 2;
+  }
+
+  function closeBlockCost(runLen, isFinal) {
+    if (runLen === 1) return isFinal ? COST_SINGLE_FINAL : COST_SINGLE_INTERIOR;
+    if (runLen === 3) return COST_TRIPLE;
+    return 0;
+  }
+
+  function dpFuture(diff, lastSign, runLen, rem) {
+    if (rem <= 0) {
+      const balExcess = Math.max(0, Math.abs(diff) - 1);
+      return balExcess * balExcess * COST_IMBALANCE + closeBlockCost(runLen, true);
+    }
+
+    const key = `${diff},${lastSign},${runLen},${rem}`;
+    const cached = dpCache.get(key);
+    if (cached !== undefined) return cached;
+
+    const sameRun = runLen + 1;
+    const sameStep = sameRun >= 4 ? COST_FOUR : 0;
+    const costSame = sameStep + dpFuture(diff + lastSign, lastSign, Math.min(sameRun, 4), rem - 1);
+
+    const switchSign = -lastSign;
+    const switchStep = closeBlockCost(runLen, false);
+    const costSwitch = switchStep + dpFuture(diff + switchSign, switchSign, 1, rem - 1);
+
+    const best = Math.min(costSame, costSwitch);
+    dpCache.set(key, best);
+    return best;
+  }
+
+  function getColorStats(p) {
+    const history = p.playedColors || [];
+    let whites = 0;
+    let blacks = 0;
+    let lastColor = null;
+    let runLen = 0;
+
+    for (const c of history) {
+      if (c !== "W" && c !== "B") continue;
+      if (c === "W") whites++;
+      else blacks++;
+
+      if (c === lastColor) {
+        runLen++;
+      } else {
+        lastColor = c;
+        runLen = 1;
+      }
+    }
+
+    return { whites, blacks, diff: whites - blacks, lastColor, runLen };
+  }
+
+  function evalPlayerColor(stats, color, remAfter) {
+    const sign = color === "W" ? 1 : -1;
+    const prevSign = stats.lastColor === "W" ? 1 : (stats.lastColor === "B" ? -1 : 0);
+    const newDiff = stats.diff + sign;
+
+    let immediatePenalty = 0;
+    let newRun;
+
+    if (prevSign === 0) {
+      newRun = 1;
+    } else if (sign === prevSign) {
+      newRun = stats.runLen + 1;
+      if (newRun >= 4) immediatePenalty += COST_FOUR;
+    } else {
+      immediatePenalty += closeBlockCost(stats.runLen, false);
+      newRun = 1;
+    }
+
+    const dpCost = immediatePenalty + dpFuture(newDiff, sign, Math.min(newRun, 4), remAfter);
+    const withoutFour = dpCost % COST_FOUR;
+    const balUnits = Math.floor(withoutFour / COST_IMBALANCE);
+    const withoutBal = withoutFour % COST_IMBALANCE;
+    const hasTriple = withoutBal >= COST_TRIPLE ? 1 : 0;
+
+    return {
+      dpCost,
+      balUnits,
+      hasTriple,
+      immediateRun: newRun,
+      immediateRun3: Number(newRun === 3),
+      immediateSingle: Number(prevSign !== 0 && sign !== prevSign && stats.runLen === 1),
+      immediateAbsDiff: Math.abs(newDiff)
+    };
+  }
+
+  function computeWNT(players, completedRounds) {
+    const wntMap = new Map();
+    if (completedRounds <= 0) {
+      for (const p of players) wntMap.set(p.id, 0);
+      return wntMap;
+    }
+
+    const byId = new Map(players.map(p => [p.id, p]));
+    for (const p of players) {
+      let sum = 0;
+      const opps = p.playedOpponents || [];
+      const res = p.playedResults || [];
+      for (let i = 0; i < opps.length; i++) {
+        const opp = byId.get(opps[i]);
+        if (!opp) continue;
+        const resultScore = Number(res[i] || 0);
+        const ratio = opp.score / completedRounds;
+        sum += ratio * (resultScore + ratio / 2);
+      }
+      wntMap.set(p.id, 100 * sum);
+    }
+    return wntMap;
+  }
+
+  function assessBlockPairing(p1, p2, metaById, compareStandings) {
+    const m1 = metaById.get(p1.id);
+    const m2 = metaById.get(p2.id);
+
+    function evaluateOrientation(whitePlayer, blackPlayer, wMeta, bMeta) {
+      const wEval = wMeta.evalW;
+      const bEval = bMeta.evalB;
+      const maxRun = Math.max(wEval.immediateRun, bEval.immediateRun);
+
+      return {
+        white: whitePlayer,
+        black: blackPlayer,
+        maxRun,
+        run4Count: Number(wEval.immediateRun >= 4) + Number(bEval.immediateRun >= 4),
+        dpCost: wEval.dpCost + bEval.dpCost,
+        extraBal:
+          Math.max(0, wEval.balUnits - wMeta.bestBalUnits) +
+          Math.max(0, bEval.balUnits - bMeta.bestBalUnits),
+        extraTriple:
+          Math.max(0, wEval.hasTriple - wMeta.bestHasTriple) +
+          Math.max(0, bEval.hasTriple - bMeta.bestHasTriple),
+        immediateRun3: wEval.immediateRun3 + bEval.immediateRun3,
+        immediateSingle: wEval.immediateSingle + bEval.immediateSingle,
+        immediateAbsDiff: wEval.immediateAbsDiff + bEval.immediateAbsDiff
+      };
+    }
+
+    const opt1 = evaluateOrientation(p1, p2, m1, m2);
+    const opt2 = evaluateOrientation(p2, p1, m2, m1);
+
+    const cmp =
+      opt1.run4Count - opt2.run4Count ||
+      (opt1.maxRun > 3 || opt2.maxRun > 3 ? opt1.maxRun - opt2.maxRun : 0) ||
+      opt1.dpCost - opt2.dpCost ||
+      opt1.immediateRun3 - opt2.immediateRun3 ||
+      opt1.immediateSingle - opt2.immediateSingle ||
+      opt1.immediateAbsDiff - opt2.immediateAbsDiff;
+
+    if (cmp < 0) return opt1;
+    if (cmp > 0) return opt2;
+
+    if (m1.stats.whites !== m2.stats.whites) {
+      return m1.stats.whites < m2.stats.whites ? opt1 : opt2;
+    }
+    return compareStandings(p1, p2) > 0 ? opt1 : opt2;
+  }
+
+  function perfectMatching(ids, allowed, initialMateMap = null) {
+    const n = ids.length;
+    if (n === 0) return new Map();
+    if (n % 2 !== 0) return null;
+
+    const indexOf = new Map(ids.map((id, index) => [id, index]));
+
+    const graph = ids.map(id => {
+      const neighbors = [];
+      const adj = allowed.get(id);
+      if (adj) {
+        for (const other of adj) {
+          const idx = indexOf.get(other);
+          if (idx !== undefined) neighbors.push(idx);
+        }
+      }
+      return neighbors;
+    });
+
+    const mate = Array(n).fill(-1);
+
+    if (initialMateMap) {
+      for (let i = 0; i < n; i++) {
+        if (mate[i] !== -1) continue;
+        const partnerId = initialMateMap.get(ids[i]);
+        if (partnerId === undefined) continue;
+        const j = indexOf.get(partnerId);
+        if (j !== undefined && j !== i && mate[j] === -1) {
+          mate[i] = j;
+          mate[j] = i;
+        }
+      }
+    }
+
+    const parent = Array(n).fill(-1);
+    const base = Array.from({ length: n }, (_, index) => index);
+    const used = Array(n).fill(false);
+    const blossom = Array(n).fill(false);
+
+    function lowestCommonAncestor(a, b) {
+      const path = Array(n).fill(false);
+      while (true) {
+        a = base[a];
+        path[a] = true;
+        if (mate[a] === -1) break;
+        a = parent[mate[a]];
+      }
+      while (true) {
+        b = base[b];
+        if (path[b]) return b;
+        b = parent[mate[b]];
+      }
+    }
+
+    function markPath(vertex, commonBase, child) {
+      while (base[vertex] !== commonBase) {
+        blossom[base[vertex]] = true;
+        blossom[base[mate[vertex]]] = true;
+        parent[vertex] = child;
+        child = mate[vertex];
+        vertex = parent[mate[vertex]];
+      }
+    }
+
+    function findAugmentingPath(root) {
+      used.fill(false);
+      parent.fill(-1);
+      for (let i = 0; i < n; i++) base[i] = i;
+
+      const queue = [root];
+      let head = 0;
+      used[root] = true;
+
+      while (head < queue.length) {
+        const vertex = queue[head++];
+
+        for (const neighbor of graph[vertex]) {
+          if (base[vertex] === base[neighbor] || mate[vertex] === neighbor) {
+            continue;
+          }
+
+          if (
+            neighbor === root ||
+            (mate[neighbor] !== -1 && parent[mate[neighbor]] !== -1)
+          ) {
+            const commonBase = lowestCommonAncestor(vertex, neighbor);
+            blossom.fill(false);
+            markPath(vertex, commonBase, neighbor);
+            markPath(neighbor, commonBase, vertex);
+
+            for (let i = 0; i < n; i++) {
+              if (!blossom[base[i]]) continue;
+              base[i] = commonBase;
+              if (!used[i]) {
+                used[i] = true;
+                queue.push(i);
+              }
+            }
+          } else if (parent[neighbor] === -1) {
+            parent[neighbor] = vertex;
+            if (mate[neighbor] === -1) return neighbor;
+
+            const matchedVertex = mate[neighbor];
+            used[matchedVertex] = true;
+            queue.push(matchedVertex);
+          }
+        }
+      }
+
+      return -1;
+    }
+
+    for (let root = 0; root < n; root++) {
+      if (mate[root] !== -1) continue;
+
+      let vertex = findAugmentingPath(root);
+      if (vertex === -1) return null;
+
+      while (vertex !== -1) {
+        const previous = parent[vertex];
+        const next = previous === -1 ? -1 : mate[previous];
+        mate[vertex] = previous;
+        if (previous !== -1) mate[previous] = vertex;
+        vertex = next;
+      }
+    }
+
+    return new Map(ids.map((id, index) => [id, ids[mate[index]]]));
+  }
+
+  function topDownMatching(orderedIds, allowed, compareCandidates, initialWitness = null) {
+    let remaining = [...orderedIds];
+    let witness = initialWitness || perfectMatching(remaining, allowed);
+    if (witness === null) return null;
+
+    const pairs = [];
+
+    while (remaining.length > 0) {
+      const first = remaining[0];
+      const adjFirst = allowed.get(first);
+      const candidates = remaining.slice(1).filter(second => adjFirst.has(second));
+
+      if (compareCandidates) {
+        candidates.sort((a, b) => compareCandidates(first, a, b));
+      }
+
+      let selected = false;
+
+      for (const second of candidates) {
+        const next = remaining.filter(id => id !== first && id !== second);
+        let nextWitness;
+
+        if (witness.get(first) === second) {
+          nextWitness = new Map(witness);
+          nextWitness.delete(first);
+          nextWitness.delete(second);
+        } else {
+          nextWitness = perfectMatching(next, allowed, witness);
+        }
+
+        if (nextWitness === null) continue;
+
+        pairs.push([first, second]);
+        remaining = next;
+        witness = nextWitness;
+        selected = true;
+        break;
+      }
+
+      if (!selected) return null;
+    }
+
+    return pairs;
+  }
+
+  function pairPool(orderedPlayers, roundNumber, totalRounds, compareStandings) {
+    if (orderedPlayers.length === 0) return { pairs: [], pabId: null };
+
+    const orderedIds = orderedPlayers.map(p => p.id);
+    const playerById = new Map(orderedPlayers.map(p => [p.id, p]));
+    const rank = new Map(orderedIds.map((id, idx) => [id, idx]));
+    const remAfter = Math.max(0, totalRounds - roundNumber);
+
+    const metaById = new Map();
+    for (const p of orderedPlayers) {
+      const stats = getColorStats(p);
+      const evalW = evalPlayerColor(stats, "W", remAfter);
+      const evalB = evalPlayerColor(stats, "B", remAfter);
+      metaById.set(p.id, {
+        stats,
+        evalW,
+        evalB,
+        bestBalUnits: Math.min(evalW.balUnits, evalB.balUnits),
+        bestHasTriple: Math.min(evalW.hasTriple, evalB.hasTriple)
+      });
+    }
+
+    const assessments = new Map(orderedIds.map(id => [id, new Map()]));
+    const edges = [];
+    let highestPossibleRun = 3;
+
+    for (let i = 0; i < orderedPlayers.length; i++) {
+      const p1 = orderedPlayers[i];
+      const oppSet1 = new Set(p1.opponents || []);
+
+      for (let j = i + 1; j < orderedPlayers.length; j++) {
+        const p2 = orderedPlayers[j];
+        if (oppSet1.has(p2.id) || (p2.opponents || []).includes(p1.id)) continue;
+
+        const colorEval = assessBlockPairing(p1, p2, metaById, compareStandings);
+        const assessment = {
+          ...colorEval,
+          gap2: Math.round(Math.abs(p1.score - p2.score) * 2)
+        };
+
+        assessments.get(p1.id).set(p2.id, assessment);
+        assessments.get(p2.id).set(p1.id, assessment);
+        edges.push({ a: p1.id, b: p2.id, assessment });
+
+        if (assessment.maxRun > highestPossibleRun) {
+          highestPossibleRun = assessment.maxRun;
+        }
+      }
+    }
+
+    let byeCandidates = [null];
+    if (orderedIds.length % 2 !== 0) {
+      byeCandidates = [...orderedIds]
+        .reverse()
+        .filter(id => !playerById.get(id).hadPAB);
+
+      if (byeCandidates.length === 0) return null;
+    }
+
+    function compareCandidates(firstId, aId, bId) {
+      const A = assessments.get(firstId).get(aId);
+      const B = assessments.get(firstId).get(bId);
+      return (
+        A.extraBal - B.extraBal ||
+        A.gap2 - B.gap2 ||
+        A.dpCost - B.dpCost ||
+        A.immediateRun3 - B.immediateRun3 ||
+        A.immediateSingle - B.immediateSingle ||
+        A.immediateAbsDiff - B.immediateAbsDiff ||
+        rank.get(aId) - rank.get(bId)
+      );
+    }
+
+    function buildGraph(maxAllowedRun, maxGap2, forbidExtraBal, forbidExtraTriple) {
+      const graph = new Map(orderedIds.map(id => [id, new Set()]));
+      for (const { a, b, assessment } of edges) {
+        if (assessment.maxRun > maxAllowedRun) continue;
+        if (assessment.gap2 > maxGap2) continue;
+        if (forbidExtraBal && assessment.extraBal > 0) continue;
+        if (forbidExtraTriple && assessment.extraTriple > 0) continue;
+
+        graph.get(a).add(b);
+        graph.get(b).add(a);
+      }
+      return graph;
+    }
+
+    for (let maxRun = 3; maxRun <= highestPossibleRun; maxRun++) {
+      for (const forbidBal of [true, false]) {
+        const fullGraph = buildGraph(maxRun, Infinity, forbidBal, false);
+
+        for (const byeId of byeCandidates) {
+          const toPair = byeId === null
+            ? orderedIds
+            : orderedIds.filter(id => id !== byeId);
+
+          const fullWitness = perfectMatching(toPair, fullGraph);
+          if (fullWitness === null) continue;
+
+          for (const maxGap2 of [0, 1, 2, 3, 4, Infinity]) {
+            const baseGraph = maxGap2 === Infinity
+              ? fullGraph
+              : buildGraph(maxRun, maxGap2, forbidBal, false);
+
+            const baseWitness = maxGap2 === Infinity
+              ? fullWitness
+              : perfectMatching(toPair, baseGraph);
+
+            if (baseWitness === null) continue;
+
+            const tripleOptions = (forbidBal && maxGap2 === 0) ? [true, false] : [false];
+
+            for (const forbidTriple of tripleOptions) {
+              const graph = !forbidTriple
+                ? baseGraph
+                : buildGraph(maxRun, maxGap2, forbidBal, true);
+
+              const witness = !forbidTriple
+                ? baseWitness
+                : perfectMatching(toPair, graph);
+
+              if (witness === null) continue;
+
+              const matching = topDownMatching(toPair, graph, compareCandidates, witness);
+              if (matching === null) continue;
+
+              const pairs = matching.map(([firstId, secondId]) => {
+                const assessment = assessments.get(firstId).get(secondId);
+                return {
+                  whiteId: assessment.white.id,
+                  blackId: assessment.black.id
+                };
+              });
+
+              return { pairs, pabId: byeId };
+            }
+          }
+        }
+      }
+    }
+
+    return null;
+  }
+
+  function solveRound1(players) {
+    const activePlayers = [...players].sort((a, b) => a.tpn - b.tpn);
+    const pairs = [];
+    let pabId = null;
+
+    if (activePlayers.length >= 16) {
+      const k = getGroupABSize(activePlayers.length);
+      const groupA = activePlayers.slice(0, k);
+      const groupB = activePlayers.slice(k, 2 * k);
+      let groupC = activePlayers.slice(2 * k);
+
+      if (groupC.length % 2 !== 0) {
+        groupC = scrambleTail(groupC, Math.min(6, groupC.length));
+        pabId = groupC.pop().id;
+      }
+
+      for (let i = 0; i < k; i++) {
+        const aGetsWhite = (i % 2 === 0);
+        const white = aGetsWhite ? groupA[i] : groupB[i];
+        const black = aGetsWhite ? groupB[i] : groupA[i];
+        pairs.push({ whiteId: white.id, blackId: black.id });
+      }
+
+      const cHalf = groupC.length / 2;
+      const cTop = groupC.slice(0, cHalf);
+      const cBottom = groupC.slice(cHalf, 2 * cHalf);
+
+      for (let i = 0; i < cHalf; i++) {
+        const cTopGetsWhite = (i % 2 !== 0);
+        const white = cTopGetsWhite ? cTop[i] : cBottom[i];
+        const black = cTopGetsWhite ? cBottom[i] : cTop[i];
+        pairs.push({ whiteId: white.id, blackId: black.id });
+      }
+    } else {
+      let playersToPair = [...activePlayers];
+
+      if (playersToPair.length % 2 !== 0) {
+        const bottomSize = Math.ceil(playersToPair.length / 2);
+        playersToPair = scrambleTail(playersToPair, Math.min(6, bottomSize));
+        pabId = playersToPair.pop().id;
+      }
+
+      const m = playersToPair.length / 2;
+      const topHalf = playersToPair.slice(0, m);
+      const bottomHalf = playersToPair.slice(m, 2 * m);
+
+      for (let i = 0; i < m; i++) {
+        const topGetsWhite = (i % 2 === 0);
+        const white = topGetsWhite ? topHalf[i] : bottomHalf[i];
+        const black = topGetsWhite ? bottomHalf[i] : topHalf[i];
+        pairs.push({ whiteId: white.id, blackId: black.id });
+      }
+    }
+
+    return { engineVersion: VERSION, pairs, pabId };
+  }
+
+  function solve(input) {
+    const roundNumber = Number(input.roundNumber);
+    const totalRounds = Number(input.totalRounds);
+    const players = input.players || [];
+
+    if (roundNumber === 1) {
+      return solveRound1(players);
+    }
+
+    const wntMap = computeWNT(players, roundNumber - 1);
+    const compareStandings = (a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      const wntDiff = (wntMap.get(b.id) || 0) - (wntMap.get(a.id) || 0);
+      if (Math.abs(wntDiff) > 0.0001) return wntDiff;
+      return a.tpn - b.tpn;
+    };
+
+    let result = null;
+
+    if (roundNumber === 2) {
+      const totalInitial = players.length;
+      if (totalInitial >= 16) {
+        const abCutoff = 2 * getGroupABSize(totalInitial);
+        const poolAB = shuffleArray(players.filter(p => p.tpn <= abCutoff))
+          .sort((a, b) => b.score - a.score);
+        const poolCRaw = players.filter(p => p.tpn > abCutoff);
+
+        if (poolAB.length % 2 !== 0) {
+          poolCRaw.push(poolAB.pop());
+        }
+
+        const poolC = shuffleArray(poolCRaw).sort((a, b) => b.score - a.score);
+
+        const resAB = pairPool(poolAB, roundNumber, totalRounds, compareStandings);
+        const resC = pairPool(poolC, roundNumber, totalRounds, compareStandings);
+
+        if (resAB !== null && resC !== null) {
+          result = {
+            pairs: [...resAB.pairs, ...resC.pairs],
+            pabId: resAB.pabId || resC.pabId || null
+          };
+        } else {
+          result = pairPool(
+            [...poolAB, ...poolC].sort((a, b) => b.score - a.score),
+            roundNumber,
+            totalRounds,
+            compareStandings
+          );
+        }
+      } else {
+        const orderedAll = shuffleArray(players).sort((a, b) => b.score - a.score);
+        result = pairPool(orderedAll, roundNumber, totalRounds, compareStandings);
+      }
+    } else {
+      const orderedPlayers = [...players].sort(compareStandings);
+      result = pairPool(orderedPlayers, roundNumber, totalRounds, compareStandings);
+    }
+
+    if (result === null) {
+      throw new Error("Block-Colour Swiss could not generate pairings without a repeated opponent or double bye.");
+    }
+
+    return { engineVersion: VERSION, ...result };
+  }
+
+  return { VERSION, solve };
+}
 
 /* ========================================================================== */
 /* WINTHER SWISS PAIRING CORE (SELF-CONTAINED FOR WEB WORKER SERIALIZATION)   */
@@ -8713,6 +9350,7 @@ async function simulateAllSystems() {
   progressBox.style.display = "block";
   progressBox.textContent = "Initializing engines...";
 
+  const blockColorSwiss = BlockColorSwissCore();
   const wintherSwiss = WintherSwissCore();
   const dutch = Dutch2026Core();
   const dubov = Dubov2026Core();
@@ -8744,6 +9382,10 @@ async function simulateAllSystems() {
   }
 
   const systems = [
+    {
+      name: "Block-Colour Swiss",
+      solve: input => blockColorSwiss.solve(input)
+    },
     {
       name: "Winther Swiss",
       solve: input => {
@@ -8936,6 +9578,7 @@ async function simulateAllSystems() {
       let doubleColors = 0;
       let tripleColors = 0;
       let perfectColorStreaks = 0;
+      let colorBalanceViolations = 0;
 
       for (const p of players) {
         for (const m of p.floatMarks) {
@@ -8944,6 +9587,11 @@ async function simulateAllSystems() {
         }
 
         const cols = p.playedColors;
+        const cb = cols.reduce(
+          (sum, c) => sum + (c === "W" ? 1 : c === "B" ? -1 : 0),
+          0
+        );
+        if (cb !== 0) colorBalanceViolations++;
         let isPerfect = cols.length >= 2;
         let run = 0;
 
@@ -9029,10 +9677,11 @@ async function simulateAllSystems() {
           <strong>Statistics:</strong>
           Score variance: <span class="mono">${scoreVariance.toFixed(3)}</span> ·
           Up/downfloaters: <span class="mono">${totalUpfloats}</span>↑ / <span class="mono">${totalDownfloats}</span>
-          ↓ (total <span class="mono">${totalUpfloats +    totalDownfloats}</span>) ·
+          ↓ (total <span class="mono">${totalUpfloats + totalDownfloats}</span>) ·
           Double-colors (WW/BB): <span class="mono">${doubleColors}</span> ·
           Triple-colors (WWW/BBB): <span class="mono">${tripleColors}</span> ·
-          Perfect color streaks: <span class="mono">${perfectColorStreaks}/${nPlayers}</span>
+          Perfect color streaks: <span class="mono">${perfectColorStreaks}/${nPlayers}</span> ·
+          Colour balance violations: <span class="mono">${colorBalanceViolations}</span>
         </p></div>`;
 
       resultsHtml.push(block);
