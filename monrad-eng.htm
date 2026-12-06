@@ -164,6 +164,14 @@
       background-color: #b91c1c;
     }
 
+    button.success {
+      background-color: #16a34a;
+    }
+
+    button.success:hover {
+      background-color: #15803d;
+    }
+
     table {
       width: 100%;
       border-collapse: collapse;
@@ -466,6 +474,7 @@ button.about-button:hover {
       <div class="btn-group" style="margin-top: 18px;">
         <button type="submit">✅ Submit results & pair next round</button>
         <button type="button" class="danger" onclick="openWithdrawModal()">🏳️ Withdraw player</button>
+	<button type="button" class="success" onclick="openAddPlayerModal()">🆕 Add player</button>
         <button type="button" class="secondary" onclick="saveTournament()">💾 Save tournament</button>
         <button type="button" class="secondary" onclick="printRound()">🖨️ Print round</button>
         <button type="button" class="secondary" onclick="finishTournamentEarly()">🏁 End & show final standings</button>
@@ -625,6 +634,30 @@ Pᵢ / N = opponent's score share (ratio expressed as a decimal between 0 and 1)
   </div>
 </div>
 
+<!-- MODAL: ADD PLAYER -->
+<div id="add-player-modal" class="modal-overlay hidden" onclick="if(event.target === this) closeAddPlayerModal()">
+  <div class="modal-box">
+    <h3 style="margin-top: 0; color: #16a34a; font-size: 1.2rem;">Add Player</h3>
+    <p style="font-size: 0.95rem; color: #475569; margin-bottom: 14px;">
+      Enter the new player using the same format as on the start page (e.g. <code>Name</code> or <code>Name;Club;Rating</code>). The player will be included in pairings starting from the next round.
+    </p>
+    <div style="margin-bottom: 14px;">
+      <label for="add-player-input" style="display: block; font-weight: 600; margin-bottom: 6px; font-size: 0.9rem;">Player:</label>
+      <input type="text" id="add-player-input" placeholder="e.g. Carlsen, Magnus;Offerspill;2830">
+    </div>
+    <div style="margin-bottom: 16px;">
+      <label for="add-player-score" style="display: block; font-weight: 600; margin-bottom: 6px; font-size: 0.9rem;">
+        Starting score (0 to <span id="add-player-max-score">0.5</span>):
+      </label>
+      <select id="add-player-score" style="width: 100%; padding: 8px 10px; font-size: 0.95rem; border: 1px solid var(--border); border-radius: 6px;"></select>
+    </div>
+    <div class="btn-group" style="justify-content: flex-end; margin-top: 0;">
+      <button type="button" class="secondary" onclick="closeAddPlayerModal()">Cancel</button>
+      <button type="button" class="success" onclick="confirmAddPlayer()">Add player</button>
+    </div>
+  </div>
+</div>
+
 <script>
   let tournamentName = "";
   let players = [];
@@ -743,6 +776,7 @@ document.addEventListener("keydown", function (event) {
     closeWntModal();
     closeWithdrawModal();
     closeAllRoundsModal();
+    closeAddPlayerModal();
   }
 });
 
@@ -1232,7 +1266,78 @@ function startTournament() {
     }
   }
 
-  /* --- MONRADS LOTTMETOD OCH RONDSKAPANDE --- */
+  /* --- ADD PLAYER --- */
+
+  function openAddPlayerModal() {
+    const input = document.getElementById("add-player-input");
+    const select = document.getElementById("add-player-score");
+    const maxScore = currentRound * 0.5;
+
+    input.value = "";
+    document.getElementById("add-player-max-score").textContent = formatPoints(maxScore);
+
+    select.innerHTML = "";
+    for (let s = 0; s <= maxScore + 0.001; s += 0.5) {
+      const val = Math.round(s * 2) / 2;
+      const opt = document.createElement("option");
+      opt.value = val;
+      opt.textContent = `${formatPoints(val)} pts`;
+      select.appendChild(opt);
+    }
+
+    document.getElementById("add-player-modal").classList.remove("hidden");
+    input.focus();
+  }
+
+  function closeAddPlayerModal() {
+    document.getElementById("add-player-modal").classList.add("hidden");
+  }
+
+  function confirmAddPlayer() {
+    const raw = document.getElementById("add-player-input").value;
+    const parsed = parsePlayerLine(raw);
+    if (!parsed) {
+      alert("Please enter a valid player name.");
+      return;
+    }
+
+    const maxScore = currentRound * 0.5;
+    const score = Number(document.getElementById("add-player-score").value);
+    if (!Number.isFinite(score) || score < 0 || score > maxScore) {
+      alert(`Starting score must be between 0 and ${formatPoints(maxScore)}.`);
+      return;
+    }
+
+    const nextId = players.reduce((max, p) => Math.max(max, p.id), 0) + 1;
+    const nextPos = players.reduce((max, p) => Math.max(max, p.originalPos || 0), 0) + 1;
+
+    players.push({
+      id: nextId,
+      name: parsed.name,
+      title: parsed.title || '',
+      club: parsed.club || '',
+      rating: parsed.rating,
+      originalPos: nextPos,
+      currentPos: nextPos,
+      score: score,
+      cumulativeScore: 0,
+      buchholz: 0,
+      wnt: 0,
+      whites: 0,
+      blacks: 0,
+      hasHadBye: false,
+      withdrawn: false,
+      opponents: [],
+      matchResults: []
+    });
+
+    closeAddPlayerModal();
+    renderStandings();
+    autosave();
+    alert(`${parsed.name} has been added with ${formatPoints(score)} pts and will be paired starting from Round ${currentRound + 1}.`);
+  }
+
+  /* --- MONRADS LOTTNINGSMETOD OCH RONDSKAPANDE --- */
 
 function lotRound() {
   document.getElementById("round-title").innerText = `Round ${currentRound}`;
