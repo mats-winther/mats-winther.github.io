@@ -1137,7 +1137,7 @@ function renderUnplayedModalContent() {
 
   if (inSetup) {
     const parsed = parseSetupPlayersSorted();
-    desc.textContent = 'Select a player from the player list to receive an unplayed round (0.5 or 0 points) in Round 1. They will not be paired in Round 1.';
+    desc.textContent = 'Select a player from the player list to receive an unplayed round (0.5 or 0 points) in Round 1. The player will not be paired in Round 1.';
 
     // Remove stale pending entries if the player was removed from the textarea
     const validNames = new Set(parsed.map(p => p.name));
