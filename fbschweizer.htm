@@ -199,13 +199,16 @@
     <div class="btn-bar">
       <input type="file" id="txt-file-input" accept=".txt,.csv,text/plain,text/csv" style="display:none">
       <input type="file" id="json-file-input" accept=".json" style="display:none">
+      <input type="file" id="fide-list-input" accept=".txt" style="display:none">
       <button type="button" onclick="document.getElementById('txt-file-input').click()">📄 Läs in .txt- / .csv-fil</button>
       <button type="button" onclick="document.getElementById('json-file-input').click()">📂 Ladda turnering (JSON)</button>
+      <button type="button" class="secondary" onclick="triggerFideRatingUpdate()"
+              title="Uppdatera ratingtal, titlar och FIDE-uppgifter från en lokal FIDE-ratinglista (.txt)">📈 Uppdatera FIDE-rating</button>
       <button type="button" class="secondary" onclick="load60ClubPlayers()">🧑‍🧒‍🧒 60 klubbspelare</button>
       <button type="button" class="secondary" onclick="clearPlayerList()">🗑️ Rensa</button>
-      <button type="button" id="setup-unplayed-btn" class="secondary" onclick="openUnplayedModal()">⏸️ Registrera spelfri rond</button>
       <button type="button" onclick="startTournament()">▶️ Starta turnering</button>
       <button type="button" class="secondary" onclick="simulateTournament()">🎲 Simulera turnering</button>
+      <button type="button" id="setup-unplayed-btn" class="secondary" onclick="openUnplayedModal()">⏸️ Registrera spelfri rond</button>
     </div>
   </div>
 
@@ -408,6 +411,44 @@ Exempel: 3:1:0,5;6:2:1;9:4:1,5
     </p>
     <div class="btn-bar" style="justify-content: flex-end; margin-top: 0;">
       <button type="button" onclick="closeWeightedModal()">Stäng</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Update from FIDE Rating List -->
+<div id="fide-modal" class="modal-overlay" onclick="if(event.target === this) closeFideModal()">
+  <div class="modal-box" style="max-width: 920px;">
+    <button class="close-btn" onclick="closeFideModal()">&times;</button>
+    <h2 style="margin-top: 0;">Uppdatera från FIDE-ratinglista</h2>
+    <p id="fide-modal-summary" style="color: var(--muted); font-size: 13.5px;"></p>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 12px; font-size: 14px;">
+      <label style="display: inline-flex; align-items: center; gap: 6px; margin: 0; cursor: pointer;">
+        <input type="checkbox" id="fide-opt-rating" checked> Uppdatera ratingtal
+      </label>
+      <label style="display: inline-flex; align-items: center; gap: 6px; margin: 0; cursor: pointer;">
+        <input type="checkbox" id="fide-opt-title" checked> Uppdatera FIDE-titlar
+      </label>
+      <label style="display: inline-flex; align-items: center; gap: 6px; margin: 0; cursor: pointer;">
+        <input type="checkbox" id="fide-opt-meta" checked> Fyll i TRF-uppgifter (FIDE-ID, Fed, Kön)
+      </label>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 55px;">Seed</th>
+          <th>Anmäld spelare</th>
+          <th>Träff i FIDE-lista</th>
+          <th style="width: 140px;">Status</th>
+        </tr>
+      </thead>
+      <tbody id="fide-matches-body"></tbody>
+    </table>
+
+    <div class="btn-bar" style="justify-content: flex-end; margin-top: 14px;">
+      <button type="button" class="secondary" onclick="closeFideModal()">Avbryt</button>
+      <button type="button" id="fide-apply-btn" onclick="applyFideUpdates()">Verkställ uppdateringar</button>
     </div>
   </div>
 </div>
@@ -1051,22 +1092,28 @@ function parsePlayers() {
       return a.originalIndex - b.originalIndex;
     });
 
- return players.map((p, i) => ({
-  id: i + 1,
-  seed: i + 1,
-  name: p.name,
-  title: p.title || '',
-  club: p.club || '',
-  rating: Number.isFinite(p.rating) ? p.rating : null,
-  score: 0,
-  buchholz: 0,
-  sonneborn: 0,
-  wnt: 0,
-  opponents: [],
-  history: [],
-  withdrawn: false,
-  nextRoundUnplayed: null
- }));
+  return players.map((p, i) => {
+  const meta = pendingFideMeta.get(normalizeFideNameKey(p.name)) || {};
+  return {
+    id: i + 1,
+    seed: i + 1,
+    name: p.name,
+    title: p.title || '',
+    club: p.club || '',
+    rating: Number.isFinite(p.rating) ? p.rating : null,
+    sex: meta.sex || '',
+    federation: meta.federation || '',
+    fideId: meta.fideId || '',
+    score: 0,
+    buchholz: 0,
+    sonneborn: 0,
+    wnt: 0,
+    opponents: [],
+    history: [],
+    withdrawn: false,
+    nextRoundUnplayed: null
+  };
+ });
 }
 
 // ============================================================================
@@ -2679,15 +2726,24 @@ function generateTRF() {
 
     const rank = rankMap.get(p.id) || seed;
 
+  const sexStr = /^(m|w)$/i.test(String(p.sex || '').trim())
+      ? String(p.sex).trim().toLowerCase()
+      : '?';
+    const cleanFed = String(p.federation || '').trim().toUpperCase();
+    const fedStr = /^[A-Z]{3}$/.test(cleanFed) ? cleanFed : '(F)';
+    const cleanFideId = String(p.fideId || '').trim();
+    const validFideId = /^\d{1,11}$/.test(cleanFideId);
+    const fideNumStr = validFideId ? cleanFideId : '(__FIDE ID)';
+
     let line =
       '001 ' +
       numericField(seed, 4, 'Starting-rank number') + ' ' +
-      field('?', 1) +
+      field(sexStr, 1) +
       field(p.title || '', 3) + ' ' +
       field(formatPlayerName(p.name), 33) + ' ' +
       field(fideRatingStr, 4, true) + ' ' +
-      field('(F)', 3) + ' ' +
-      field('(__FIDE ID)', 11) + ' ' +
+      field(fedStr, 3) + ' ' +
+      field(fideNumStr, 11, validFideId) + ' ' +
       field('(Birth Dt)', 10) + ' ' +
       numericField(pts.toFixed(1), 4, 'Score') + ' ' +
       numericField(rank, 4, 'Rank');
@@ -2808,6 +2864,361 @@ if (roundInput) {
   roundInput.addEventListener('wheel', e => {
     e.preventDefault();
   }, { passive: false });
+}
+
+// ============================================================================
+// LOCAL FIDE RATING LIST (.TXT) PARSER & BULK UPDATE
+// ============================================================================
+
+const VALID_FIDE_TITLES = new Set([
+  'GM', 'IM', 'WGM', 'FM', 'WIM', 'CM', 'WFM', 'WCM'
+]);
+
+let pendingFideMatches = [];
+let pendingFideEntries = [];
+const pendingFideMeta = new Map();
+
+function normalizeFideNameKey(name) {
+  return String(name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[øØ]/g, 'o')
+    .replace(/[æÆ]/g, 'ae')
+    .replace(/[ß]/g, 'ss')
+    .replace(/[łŁ]/g, 'l')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .replace(/\s*,\s*/g, ', ')
+    .replace(/\./g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function getSwappedNameKey(normKey) {
+  if (!normKey) return '';
+  if (normKey.includes(',')) {
+    const idx = normKey.indexOf(',');
+    const last = normKey.slice(0, idx).trim();
+    const first = normKey.slice(idx + 1).trim();
+    return first && last ? `${first} ${last}` : '';
+  }
+  const parts = normKey.split(' ').filter(Boolean);
+  if (parts.length < 2) return '';
+  const last = parts[parts.length - 1];
+  const first = parts.slice(0, -1).join(' ');
+  return `${last}, ${first}`;
+}
+
+function parseFideRatingLine(line) {
+  if (!line || line.length < 114 || !/^\d/.test(line)) return null;
+
+  const fideId = line.slice(0, 15).trim();
+  if (!/^\d{1,11}$/.test(fideId)) return null;
+
+  const name = line.slice(15, 76).trim();
+  if (!name) return null;
+
+  const fedRaw = line.slice(76, 79).trim().toUpperCase();
+  const federation = /^[A-Z]{3}$/.test(fedRaw) ? fedRaw : '';
+
+  const sexRaw = line.slice(80, 81).trim().toUpperCase();
+  const sex = sexRaw === 'M' ? 'm' : sexRaw === 'F' ? 'w' : '';
+
+  const tit1 = line.slice(84, 88).trim().toUpperCase();
+  const tit2 = line.slice(89, 93).trim().toUpperCase();
+  const title = VALID_FIDE_TITLES.has(tit1)
+    ? tit1
+    : VALID_FIDE_TITLES.has(tit2)
+      ? tit2
+      : '';
+
+  const ratingRaw = line.slice(113, 118).trim();
+  const rating = /^\d{1,4}$/.test(ratingRaw) ? Number(ratingRaw) : 0;
+
+  const byRaw = line.slice(126, 130).trim();
+  const birthYear = /^\d{4}$/.test(byRaw) ? byRaw : '';
+
+  return { fideId, name, federation, sex, title, rating, birthYear };
+}
+
+function triggerFideRatingUpdate() {
+  const entries = parsePlayerEntries(document.getElementById('player-input').value);
+  if (!entries.length) {
+    alert('Ange spelare i deltagarlistan innan du uppdaterar från en FIDE-ratinglista.');
+    return;
+  }
+  document.getElementById('fide-list-input').click();
+}
+
+function closeFideModal() {
+  document.getElementById('fide-modal').style.display = 'none';
+}
+
+async function scanFideRatingFile(file, entries) {
+  const byIdWanted = new Map();
+  const byExactNameWanted = new Map();
+  const bySwapNameWanted = new Map();
+
+  function addMapEntry(map, key, entry) {
+    if (!key) return;
+    let arr = map.get(key);
+    if (!arr) {
+      arr = [];
+      map.set(key, arr);
+    }
+    arr.push(entry);
+  }
+
+  for (const entry of entries) {
+    const meta = pendingFideMeta.get(normalizeFideNameKey(entry.name));
+    if (meta && meta.fideId) addMapEntry(byIdWanted, meta.fideId, entry);
+    const exact = normalizeFideNameKey(entry.name);
+    addMapEntry(byExactNameWanted, exact, entry);
+    const swapped = getSwappedNameKey(exact);
+    if (swapped && swapped !== exact) {
+      addMapEntry(bySwapNameWanted, swapped, entry);
+    }
+  }
+
+  const hitsById = new Map();
+  const hitsByExact = new Map();
+  const hitsBySwap = new Map();
+
+  function recordHit(map, entry, rec) {
+    let list = map.get(entry);
+    if (!list) {
+      list = [];
+      map.set(entry, list);
+    }
+    if (!list.some(x => x.fideId === rec.fideId)) {
+      list.push(rec);
+    }
+  }
+
+  let linesScanned = 0;
+
+  function processLine(rawLine) {
+    const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
+    if (line.length < 114 || !/^\d/.test(line)) return;
+    linesScanned++;
+
+    const fideId = line.slice(0, 15).trim();
+    const idTargets = byIdWanted.get(fideId);
+
+    const rawName = line.slice(15, 76).trim();
+    const normName = normalizeFideNameKey(rawName);
+    const exactTargets = byExactNameWanted.get(normName);
+    const swapTargets = bySwapNameWanted.get(normName);
+
+    if (!idTargets && !exactTargets && !swapTargets) return;
+
+    const rec = parseFideRatingLine(line);
+    if (!rec) return;
+
+    if (idTargets) for (const e of idTargets) recordHit(hitsById, e, rec);
+    if (exactTargets) for (const e of exactTargets) recordHit(hitsByExact, e, rec);
+    if (swapTargets) for (const e of swapTargets) recordHit(hitsBySwap, e, rec);
+  }
+
+  if (typeof file.stream === 'function') {
+    const reader = file.stream().getReader();
+    const decoder = new TextDecoder('utf-8', { fatal: false });
+    let carry = '';
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const chunk = carry + decoder.decode(value, { stream: true });
+      const lines = chunk.split('\n');
+      carry = lines.pop();
+      for (let i = 0; i < lines.length; i++) processLine(lines[i]);
+    }
+    carry += decoder.decode();
+    if (carry) processLine(carry);
+  } else {
+    const text = await file.text();
+    const lines = text.split('\n');
+    for (let i = 0; i < lines.length; i++) processLine(lines[i]);
+  }
+
+  const results = entries.map((entry, idx) => {
+    const idHits = hitsById.get(entry) || [];
+    if (idHits.length) return { entry, seed: idx + 1, matchType: 'id', candidates: idHits };
+    const exactHits = hitsByExact.get(entry) || [];
+    if (exactHits.length) return { entry, seed: idx + 1, matchType: 'exact', candidates: exactHits };
+    const swapHits = hitsBySwap.get(entry) || [];
+    if (swapHits.length) return { entry, seed: idx + 1, matchType: 'swap', candidates: swapHits };
+    return { entry, seed: idx + 1, matchType: 'none', candidates: [] };
+  });
+
+  return { results, linesScanned };
+}
+
+function formatFideCandidateLabel(rec) {
+  return [
+    rec.name,
+    rec.federation || '—',
+    rec.title || null,
+    rec.rating > 0 ? String(rec.rating) : 'orankad',
+    rec.birthYear ? `f.${rec.birthYear}` : null,
+    `ID ${rec.fideId}`
+  ].filter(Boolean).join(' · ');
+}
+
+document.getElementById('fide-list-input').addEventListener('change', async function(e) {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+
+  try {
+    const entries = parsePlayerEntries(document.getElementById('player-input').value);
+    if (!entries.length) {
+      alert('Inga spelare hittades i deltagarlistan.');
+      return;
+    }
+
+    const started = performance.now();
+    const { results, linesScanned } = await scanFideRatingFile(file, entries);
+    const elapsed = performance.now() - started;
+
+    if (linesScanned === 0) {
+      alert('Inga giltiga FIDE-ratingrader hittades. Kontrollera att du valt FIDE:s standardlista i .txt-format.');
+      return;
+    }
+
+    pendingFideEntries = entries;
+    pendingFideMatches = results;
+
+    let uniqueCount = 0;
+    let ambiguousCount = 0;
+    let unmatchedCount = 0;
+
+    for (const item of results) {
+      if (item.candidates.length === 1) uniqueCount++;
+      else if (item.candidates.length > 1) ambiguousCount++;
+      else unmatchedCount++;
+    }
+
+    document.getElementById('fide-modal-summary').textContent =
+      `Skannade ${linesScanned.toLocaleString('sv-SE')} FIDE-poster på ${(elapsed / 1000).toFixed(2)} s — ` +
+      `${uniqueCount} exakta träffar, ${ambiguousCount} med flera namnförslag, ${unmatchedCount} ej funna.`;
+
+    document.getElementById('fide-matches-body').innerHTML = results.map((item, idx) => {
+      const p = item.entry;
+      const rtgStr = Number.isFinite(p.rating) && p.rating > 0 ? p.rating : 'orankad';
+      const curInfo = `<strong>${escapeHtml(p.name)}</strong> <span style="color:var(--muted)">(${rtgStr}${p.title ? ', ' + escapeHtml(p.title) : ''})</span>`;
+
+      if (item.candidates.length === 0) {
+        return `
+          <tr>
+            <td>${item.seed}</td>
+            <td>${curInfo}</td>
+            <td style="color:var(--muted)">Ingen träff i listan</td>
+            <td>Ej funnen</td>
+          </tr>
+        `;
+      }
+
+      if (item.candidates.length === 1) {
+        const rec = item.candidates[0];
+        const curRtg = Number.isFinite(p.rating) ? p.rating : 0;
+        const diff = rec.rating !== curRtg
+          ? `${curRtg || '—'} &rarr; <strong>${rec.rating || '—'}</strong>`
+          : `${rec.rating || '—'} (oförändrad)`;
+        return `
+          <tr>
+            <td>${item.seed}</td>
+            <td>${curInfo}</td>
+            <td>
+              <select class="fide-choice" data-index="${idx}">
+                <option value="0" selected>${escapeHtml(formatFideCandidateLabel(rec))}</option>
+                <option value="-1">— Hoppa över denna spelare —</option>
+              </select>
+            </td>
+            <td>${diff}</td>
+          </tr>
+        `;
+      }
+
+      const options = [
+        `<option value="-1" selected>— Välj bland ${item.candidates.length} träffar (eller hoppa över) —</option>`,
+        ...item.candidates.map((rec, ci) =>
+          `<option value="${ci}">${escapeHtml(formatFideCandidateLabel(rec))}</option>`
+        )
+      ].join('');
+
+      return `
+        <tr>
+          <td>${item.seed}</td>
+          <td>${curInfo}</td>
+          <td>
+            <select class="fide-choice" data-index="${idx}">${options}</select>
+          </td>
+          <td>Välj träff</td>
+        </tr>
+      `;
+    }).join('');
+
+    document.getElementById('fide-apply-btn').disabled = (uniqueCount + ambiguousCount === 0);
+    const modal = document.getElementById('fide-modal');
+    modal.style.display = 'flex';
+    const box = modal.querySelector('.modal-box');
+    if (box) box.scrollTop = 0;
+  } catch (err) {
+    alert('Skanning av FIDE-lista misslyckades: ' + err.message);
+  }
+});
+
+function applyFideUpdates() {
+  const optRating = document.getElementById('fide-opt-rating').checked;
+  const optTitle = document.getElementById('fide-opt-title').checked;
+  const optMeta = document.getElementById('fide-opt-meta').checked;
+
+  let updatedCount = 0;
+  const selects = document.querySelectorAll('#fide-matches-body select.fide-choice');
+
+  selects.forEach(sel => {
+    const itemIdx = Number(sel.dataset.index);
+    const candIdx = Number(sel.value);
+    if (!Number.isInteger(candIdx) || candIdx < 0) return;
+
+    const item = pendingFideMatches[itemIdx];
+    if (!item) return;
+    const rec = item.candidates[candIdx];
+    if (!rec) return;
+
+    const p = item.entry;
+    let changed = false;
+
+    if (optRating && rec.rating > 0 && p.rating !== rec.rating) {
+      p.rating = rec.rating;
+      changed = true;
+    }
+    if (optTitle && rec.title && p.title !== rec.title) {
+      p.title = rec.title;
+      changed = true;
+    }
+    if (optMeta) {
+      const key = normalizeFideNameKey(p.name);
+      const existing = pendingFideMeta.get(key) || {};
+      if (rec.fideId && existing.fideId !== rec.fideId) { existing.fideId = rec.fideId; changed = true; }
+      if (rec.federation && existing.federation !== rec.federation) { existing.federation = rec.federation; changed = true; }
+      if (rec.sex && existing.sex !== rec.sex) { existing.sex = rec.sex; changed = true; }
+      pendingFideMeta.set(key, existing);
+    }
+
+    if (changed) updatedCount++;
+  });
+
+  // Rewrite the player-input textarea in Namn;Titel;Klubb;Rating format
+  document.getElementById('player-input').value = pendingFideEntries
+    .map(p => `${p.name};${p.title || ''};${p.club || ''};${Number.isFinite(p.rating) ? p.rating : ''}`)
+    .join('\n');
+
+  pendingFideMatches = [];
+  pendingFideEntries = [];
+  closeFideModal();
+  alert(`Uppdaterade ${updatedCount} spelare från FIDE-ratinglistan.`);
 }
 
 checkAutosave();
